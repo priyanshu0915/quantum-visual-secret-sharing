@@ -1,0 +1,167 @@
+{
+  "label": "C",
+  "mode": "full_separated_gf16_ramp",
+  "rows": 32,
+  "cols": 32,
+  "shots": 32768,
+  "pad_seed": 2028,
+  "total_qubits": 78,
+  "depth": 34947,
+  "gates": 83778,
+  "dealer_resources": {
+    "qubits": 78,
+    "logical_depth": 34947,
+    "logical_gates": 83778,
+    "logical_op_counts": {
+      "x": 60850,
+      "mcx": 22832,
+      "cx": 42,
+      "measure": 34,
+      "h": 10,
+      "barrier": 10
+    },
+    "decomposed_cx_count": 8265226,
+    "decomposed_1q_count": 31089568,
+    "decomposed_total_gates": 39354794,
+    "decomposed_depth": null,
+    "decomposed_op_counts": {
+      "rz": 23585476,
+      "sx": 7443242,
+      "barrier": 10,
+      "x": 60850,
+      "cx": 8265226,
+      "measure": 34
+    },
+    "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
+    "build_time_s": 1.8299682140350342,
+    "sim_time_s": 469.6535179615021,
+    "rss_before_mb": 126.9453125,
+    "rss_after_mb": 39.25390625,
+    "unique_outcomes": 1024,
+    "pixels_seen": 1024
+  },
+  "participant_resources": {
+    "S1": {
+      "qubits": 21,
+      "logical_depth": 5772,
+      "logical_gates": 14016,
+      "logical_op_counts": {
+        "x": 10240,
+        "mcx": 3717,
+        "cx": 26,
+        "measure": 21,
+        "h": 12
+      },
+      "decomposed_cx_count": 1345580,
+      "decomposed_1q_count": 5061679,
+      "decomposed_total_gates": 6407259,
+      "decomposed_depth": null,
+      "decomposed_op_counts": {
+        "rz": 3839685,
+        "sx": 1211754,
+        "x": 10240,
+        "cx": 1345580,
+        "measure": 21
+      },
+      "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
+      "build_time_s": 0.31516313552856445,
+      "sim_time_s": 1.42669677734375,
+      "rss_before_mb": 41.9765625,
+      "rss_after_mb": 53.73828125,
+      "pixels_seen": 1024
+    },
+    "S2": {
+      "qubits": 21,
+      "logical_depth": 6026,
+      "logical_gates": 14270,
+      "logical_op_counts": {
+        "x": 10240,
+        "mcx": 3971,
+        "cx": 26,
+        "measure": 21,
+        "h": 12
+      },
+      "decomposed_cx_count": 1437528,
+      "decomposed_1q_count": 5406865,
+      "decomposed_total_gates": 6844393,
+      "decomposed_depth": null,
+      "decomposed_op_counts": {
+        "rz": 4102067,
+        "sx": 1294558,
+        "x": 10240,
+        "cx": 1437528,
+        "measure": 21
+      },
+      "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
+      "build_time_s": 0.29944515228271484,
+      "sim_time_s": 1.6850841045379639,
+      "rss_before_mb": 54.05859375,
+      "rss_after_mb": 55.94140625,
+      "pixels_seen": 1024
+    },
+    "S3": {
+      "qubits": 21,
+      "logical_depth": 6183,
+      "logical_gates": 14427,
+      "logical_op_counts": {
+        "x": 10240,
+        "mcx": 4128,
+        "cx": 26,
+        "measure": 21,
+        "h": 12
+      },
+      "decomposed_cx_count": 1494362,
+      "decomposed_1q_count": 5620228,
+      "decomposed_total_gates": 7114590,
+      "decomposed_depth": null,
+      "decomposed_op_counts": {
+        "rz": 4264248,
+        "sx": 1345740,
+        "x": 10240,
+        "cx": 1494362,
+        "measure": 21
+      },
+      "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
+      "build_time_s": 0.3331329822540283,
+      "sim_time_s": 2.1624927520751953,
+      "rss_before_mb": 56.109375,
+      "rss_after_mb": 58.6796875,
+      "pixels_seen": 1024
+    }
+  },
+  "qpa_ok": true,
+  "eba_ok": true,
+  "qpa_stats": {
+    "S1": {
+      "correct": 32768,
+      "wrong": 0
+    },
+    "S2": {
+      "correct": 32768,
+      "wrong": 0
+    },
+    "S3": {
+      "correct": 32768,
+      "wrong": 0
+    }
+  },
+  "eba_stats": {
+    "S1": {
+      "correct": 32768,
+      "wrong": 0
+    },
+    "S2": {
+      "correct": 32768,
+      "wrong": 0
+    },
+    "S3": {
+      "correct": 32768,
+      "wrong": 0
+    }
+  },
+  "entropies": {
+    "S1": 5.802075062237406,
+    "S2": 6.657899079879813,
+    "S3": 6.84308171420458
+  }
+}

@@ -1,0 +1,367 @@
+{
+  "skimage_available": false,
+  "lena_used": false,
+  "note": "Sets A, B, C use 15 distinct local grayscale TIFF/TIFF images (cover_3_C.tif skipped as byte-for-byte duplicate of cover_2.tif). Set D combines the remaining 3 unique local TIFFs with 2 deterministic synthetic grayscale patterns; Set E uses 5 deterministic synthetic grayscale patterns because scikit-image is absent from this offline venv.",
+  "sets": {
+    "A": {
+      "secret_1": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\secret_1.tif",
+        "source_sha256": "90083845dc04d9046903cc06a385d364edfd31541dbd100c8994584886146032",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\secret_1.png",
+        "saved_sha256": "e8e3241041df09dd99895d4f6c6607cfac3afa03d13264ef95b8f3f5b2476493",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 136.544,
+        "std": 57.786
+      },
+      "secret_2": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\secret_2.tif",
+        "source_sha256": "4f81512cde02c872aad5c46b6d323cacf7e3179f381cf03eaf0342520eb035ec",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\secret_2.png",
+        "saved_sha256": "525c85400d98229e42184cc42d667074ff210ba7799e887b80e2ce4767f81653",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 178.016,
+        "std": 46.249
+      },
+      "cover_1": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\cover_1.tif",
+        "source_sha256": "76d8a8133656ba5850ea5cd74c81c604b5fe4b6401f55837bbd54b758fc86c23",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\cover_1.png",
+        "saved_sha256": "6de21e57660729b15b75502a6c1b72b422ed6ba8e19468006641d4087a01f084",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 114.132,
+        "std": 54.29
+      },
+      "cover_2": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\cover_2.tif",
+        "source_sha256": "ff48b11d255d799342822bc6f758658fcefa3fa0c1b980c187fe28727ce785b7",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\cover_2.png",
+        "saved_sha256": "52cae7ad19478906c0192cf5fffad93d799ef8b69557a364c480ea1956f702f4",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 135.084,
+        "std": 42.375
+      },
+      "cover_3": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\cover_3.tif",
+        "source_sha256": "ec6fa304e21983c91659ccb0b636ebe9695153c43e1c9ca8c25eb9a01047b8ac",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\cover_3.png",
+        "saved_sha256": "5508d37e75463e4d7d04ba9520504b69e8b46ec4a569b0bf090ff9add558cc96",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 107.837,
+        "std": 61.66
+      }
+    },
+    "B": {
+      "secret_1": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\secret_1_B.tiff",
+        "source_sha256": "6bc7319b1e3b44ce0b2a571ac39a28bac94437d812057d1afb2cf78ea3a9a35f",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_B\\secret_1.png",
+        "saved_sha256": "6c158aed54f2da8f7104126946f10e3a85cbb88bd76e0de5ef01c56470888ae9",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 129.708,
+        "std": 46.677
+      },
+      "secret_2": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\secret_2_B.tiff",
+        "source_sha256": "046ade1c2ee9a92117a0373b54db79d27e2fdc724649c7c15ae3fdb95fca0522",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_B\\secret_2.png",
+        "saved_sha256": "10584350a34274299003a1a534cd8d05fef211b6a17cdeaa201b3cd4f121265b",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 140.507,
+        "std": 45.342
+      },
+      "cover_1": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\cover_1_B.tiff",
+        "source_sha256": "ec07e39dd5a342e91d56852a971d45bd3ec31ccca778ade7ebcfe47a2fc215ac",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_B\\cover_1.png",
+        "saved_sha256": "5843529e1c5a4db7dcc007d3026c77b8d3c79e2c640f7936c4e4e1d910a8b263",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 185.98,
+        "std": 57.249
+      },
+      "cover_2": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\cover_2_B.tiff",
+        "source_sha256": "d42dc6b19d2f041a0ada000ac8d028e9caa9a3a4a1f4396110191ecf137a7050",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_B\\cover_2.png",
+        "saved_sha256": "aff717796d068511df441d3d503664ded79c6e0e5a2a57400b56e64a2bff847e",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 104.47,
+        "std": 42.358
+      },
+      "cover_3": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\cover_3_B.tiff",
+        "source_sha256": "20654c370b0197d5c874a686e07c47642abc953790c5d0da23dacfd301f4a18d",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_B\\cover_3.png",
+        "saved_sha256": "156bc470a691c96800b003ace8f390de73815d6ede7cb0a05c5336d7ca8fcab6",
+        "shape": [
+          1024,
+          1024
+        ],
+        "dtype": "uint8",
+        "mean": 89.008,
+        "std": 57.929
+      }
+    },
+    "C": {
+      "secret_1": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\secret_1_C.tiff",
+        "source_sha256": "0cfb76e14c42fa22d5844b9f933376650a570f22725e3c040a6001c2e5db6a27",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_C\\secret_1.png",
+        "saved_sha256": "828c9afe52b65ee8b9c555579f4b69815f572e528ed8bf3084ff48f2d089c4b4",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 175.335,
+        "std": 22.119
+      },
+      "secret_2": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\secret_2_C.tiff",
+        "source_sha256": "501b4c95fda546a860c54c547a25f35bd84382171df7278bd7f7545316c57b70",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_C\\secret_2.png",
+        "saved_sha256": "aee89fccd6b37af43b0c819d8d028a978782965a9d4155beb19ddcc66eecad3c",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 108.239,
+        "std": 24.149
+      },
+      "cover_1": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\cover_1_C.tiff",
+        "source_sha256": "8cf6aac78f3e501b0658238704c941fb0df2940de1a95bb889e47cf3ba511731",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_C\\cover_1.png",
+        "saved_sha256": "15784726ec11e78d0ffa2447e091721dfc050176b783262c4b00629d20d21b43",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 127.188,
+        "std": 24.109
+      },
+      "cover_2": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\cover_2_C.tiff",
+        "source_sha256": "92842996ce10ced24f387e08cde93059be8dde2c4e236848806ec6392d054ab3",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_C\\cover_2.png",
+        "saved_sha256": "60446755f963dba30b14808fdc23d1027dffeb9cf743156975a995310d29835c",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 125.604,
+        "std": 35.945
+      },
+      "cover_3": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\cover_4.tif",
+        "source_sha256": "236c10194ee2ebca5f48b6558067d1ed99507c0bf54bb17759ee99b15848c4b8",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_C\\cover_3.png",
+        "saved_sha256": "1bba50b4b5ef91fecc35e8d553b468866aaa6c7694975de13551815e8065dfb9",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 128.479,
+        "std": 39.926
+      }
+    },
+    "D": {
+      "secret_1": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\secret_3.tif",
+        "source_sha256": "83d4bd2ae840f52cb54529d982c9a9d1e3e8c97370a26b10715f2b03ddfeb61f",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_D\\secret_1.png",
+        "saved_sha256": "f202e36dc4838a6145603da8cc34b896451369ac0afe3194ad6d4ecdeb63a566",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 124.371,
+        "std": 65.567
+      },
+      "secret_2": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\secret_4.tif",
+        "source_sha256": "539455e7ed9dd1f6edeee1f0cbbb4be072d6ef61bb8ed737b412094e1f7a366f",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_D\\secret_2.png",
+        "saved_sha256": "8861e7d39945219f42d0dd53fd454ce6c5e267f6f8f88876a97776e3f3d711aa",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 120.9,
+        "std": 44.375
+      },
+      "cover_1": {
+        "kind": "local_tiff",
+        "source_path": "d:\\MSU\\paper_2_documentation\\cover_5.tif",
+        "source_sha256": "2a9cb66cd4eaf51426b32d31aa84d695ae9be42bbff7222f9aa7275ef271c002",
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_D\\cover_1.png",
+        "saved_sha256": "d130e36fee878bf211c11615acc72a5ae865a2ab85165e0636a025494d806753",
+        "shape": [
+          512,
+          512
+        ],
+        "dtype": "uint8",
+        "mean": 111.64,
+        "std": 47.635
+      },
+      "cover_2": {
+        "kind": "synthetic_deterministic",
+        "pattern": "checkerboard_grad",
+        "seed": 20261,
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_D\\cover_2.png",
+        "saved_sha256": "4d9574811bf1ee4c6d3726ba63ca675477cbd37051bb758542fcb575ae776bf5",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 132.504,
+        "std": 71.318
+      },
+      "cover_3": {
+        "kind": "synthetic_deterministic",
+        "pattern": "concentric_rings",
+        "seed": 20262,
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_D\\cover_3.png",
+        "saved_sha256": "1a3eeb1dc2fcd0c7f331806bac8ab8b5e26d92021c95305c4647fa57aef7dfcd",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 128.448,
+        "std": 81.477
+      }
+    },
+    "E": {
+      "secret_1": {
+        "kind": "synthetic_deterministic",
+        "pattern": "fbm_cloud",
+        "seed": 20263,
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_E\\secret_1.png",
+        "saved_sha256": "8c22e276d7322bd41c9c2d20b3fa805da5f688010104075201075883d84487bb",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 121.562,
+        "std": 28.959
+      },
+      "secret_2": {
+        "kind": "synthetic_deterministic",
+        "pattern": "bars_diag",
+        "seed": 20264,
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_E\\secret_2.png",
+        "saved_sha256": "714a6720ac2d402b1d1ebc5723dc9fe2c93c6df2ef19e0415072dbb641fc4fd8",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 119.353,
+        "std": 60.655
+      },
+      "cover_1": {
+        "kind": "synthetic_deterministic",
+        "pattern": "gaussian_blobs",
+        "seed": 20265,
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_E\\cover_1.png",
+        "saved_sha256": "eb945bc740fbdd8a63ba705a4294b2e9438450a76f875e7d564dcc109e5c3f6b",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 84.039,
+        "std": 53.516
+      },
+      "cover_2": {
+        "kind": "synthetic_deterministic",
+        "pattern": "brick_grid",
+        "seed": 20266,
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_E\\cover_2.png",
+        "saved_sha256": "6c22dbdbf6ea3dc6be5025242216f582117fae3be7df1a0063f783a30cb0dfa2",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 106.076,
+        "std": 48.266
+      },
+      "cover_3": {
+        "kind": "synthetic_deterministic",
+        "pattern": "zone_plate",
+        "seed": 20267,
+        "saved_png": "d:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_E\\cover_3.png",
+        "saved_sha256": "745295052fb24926283f0db8625427d1e31437033cd9a31f7190563fafedd8f7",
+        "shape": [
+          256,
+          256
+        ],
+        "dtype": "uint8",
+        "mean": 127.878,
+        "std": 81.387
+      }
+    }
+  }
+}

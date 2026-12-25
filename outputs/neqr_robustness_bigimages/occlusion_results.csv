@@ -1,0 +1,7 @@
+occlusion_mode,share_target,G1_PSNR,G1_SSIM,G2_PSNR,G2_SSIM,S1_occluded_px,S1_qpa_recall_pct,S1_msb7_diff_recall_pct,S1_combined_recall_pct,S2_occluded_px,S2_qpa_recall_pct,S2_msb7_diff_recall_pct,S2_combined_recall_pct,S3_occluded_px,S3_qpa_recall_pct,S3_msb7_diff_recall_pct,S3_combined_recall_pct
+block_25pct,S1_only,15.8174,0.69267,14.3069,0.605164,256,49.61,35.16,66.02,0,0.0,0.0,0.0,0,0.0,0.0,0.0
+block_25pct,S3_only,15.9783,0.699686,15.4063,0.640106,0,0.0,0.0,0.0,0,0.0,0.0,0.0,256,47.27,33.98,65.62
+block_25pct,all,13.092,0.684282,10.0161,0.58588,256,49.61,35.16,66.02,256,52.34,74.22,89.45,256,47.27,33.98,65.62
+strip_25pct,S1_only,15.5291,0.667916,14.6373,0.631022,256,49.22,18.36,56.64,0,0.0,0.0,0.0,0,0.0,0.0,0.0
+strip_25pct,S3_only,15.1475,0.672867,14.8812,0.652865,0,0.0,0.0,0.0,0,0.0,0.0,0.0,256,50.0,37.89,70.7
+strip_25pct,all,12.3091,0.639476,9.8811,0.588487,256,49.22,18.36,56.64,256,50.0,66.02,81.64,256,50.0,37.89,70.7

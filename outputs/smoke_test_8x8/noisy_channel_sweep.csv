@@ -1,0 +1,16 @@
+noise_model,error_rate_p,n_shots,noise_method,qpa_fp_pct,eba_anc_fp_pct,eba_tag_fp_pct,combined_fp_pct
+bit_flip,0.001,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,0.9277,0.0,0.1465,0.9277
+bit_flip,0.005,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,4.248,0.0,0.6836,4.248
+bit_flip,0.01,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,7.7637,0.0,1.2207,7.8613
+bit_flip,0.02,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,13.5742,0.0,2.0508,13.916
+bit_flip,0.05,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,27.9785,0.0,4.2969,29.248
+phase_flip,0.001,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,0.0,0.5859,0.0,0.5859
+phase_flip,0.005,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,0.0,3.9062,0.0,3.9062
+phase_flip,0.01,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,0.0,8.6426,0.0,8.6426
+phase_flip,0.02,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,0.0,15.1855,0.0,15.1855
+phase_flip,0.05,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,0.0,28.8086,0.0,28.8086
+depolarizing,0.001,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,0.7324,0.5371,0.0,0.9277
+depolarizing,0.005,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,2.6367,2.3438,0.3418,3.6133
+depolarizing,0.01,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,4.4434,4.2969,0.6836,6.9336
+depolarizing,0.02,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,9.1309,8.3008,1.416,13.7695
+depolarizing,0.05,2048,mqt_ddsim_verified_pauli_syndrome_injection_2048_iid_shots,22.998,20.5078,3.7109,33.0566
