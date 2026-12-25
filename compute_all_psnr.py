@@ -10,7 +10,6 @@ import numpy as np
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 from qvss_utils import (
-    RECOV_DIR as _RECOV_ROOT,
     SHARES_DIR as _SHARES_ROOT,
     calc_metrics as _calc_metrics,
     classical_decode,

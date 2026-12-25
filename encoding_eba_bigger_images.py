@@ -11,6 +11,7 @@ No monolithic auth registers inside the Dealer circuit.
 Outputs saved to outputs/neqr_shares_eba/set_<label>/.
 """
 
+import argparse
 import json
 import os
 import sys
@@ -36,6 +37,7 @@ from qvss_utils import (
     generate_random_pad,
     get_circuit_resource_stats,
     get_npos,
+    get_process_peak_rss_mb,
     get_process_rss_mb,
     image_entropy,
     parse_encoding_results,
@@ -187,6 +189,7 @@ def run_set(secrets, covers, set_idx, label, rows, cols):
     counts_enc = SIM_BACKEND.run(qc_enc, shots=SHOTS).result().get_counts()
     dealer_sim_t = time.time() - t1
     rss_dealer_after = get_process_rss_mb()
+    peak_rss_dealer = get_process_peak_rss_mb()
 
     shares, seen_mask = parse_encoding_results(counts_enc, rows, cols)
     n_seen = int(seen_mask.sum())
@@ -195,7 +198,7 @@ def run_set(secrets, covers, set_idx, label, rows, cols):
         f"gates={dealer_res['logical_gates']} cx_decomp={dealer_res['decomposed_cx_count']} "
         f"1q_decomp={dealer_res['decomposed_1q_count']} "
         f"build={dealer_build_t:.2f}s sim={dealer_sim_t:.2f}s "
-        f"RSS={rss_dealer_before:.1f}->{rss_dealer_after:.1f} MB seen={n_seen}/{rows*cols}"
+        f"RSS={rss_dealer_before:.1f}->{rss_dealer_after:.1f} MB (peak={peak_rss_dealer:.1f} MB) seen={n_seen}/{rows*cols}"
     )
     assert n_seen == rows * cols, f"Set {label} dealer missed pixels: {n_seen}/{rows*cols}"
     for sname in ('S1', 'S2', 'S3'):
@@ -216,6 +219,7 @@ def run_set(secrets, covers, set_idx, label, rows, cols):
         counts_p = SIM_BACKEND.run(qc_p, shots=SHOTS).result().get_counts()
         p_sim_t = time.time() - tp1
         rss_p_after = get_process_rss_mb()
+        peak_rss_p = get_process_peak_rss_mb()
 
         s_arr, pmap, emap, qs, es = parse_participant_encode_verify_results(counts_p, rows, cols)
         p_seen = int(np.sum(pmap >= 0))
@@ -235,12 +239,13 @@ def run_set(secrets, covers, set_idx, label, rows, cols):
             'sim_time_s': p_sim_t,
             'rss_before_mb': rss_p_before,
             'rss_after_mb': rss_p_after,
+            'peak_rss_mb': peak_rss_p,
             'pixels_seen': p_seen,
         }
         print(
             f"  [Verify {sname}] q={qc_p.num_qubits} depth={p_res['logical_depth']} "
             f"cx_decomp={p_res['decomposed_cx_count']} 1q_decomp={p_res['decomposed_1q_count']} "
-            f"sim={p_sim_t:.2f}s RSS={rss_p_before:.1f}->{rss_p_after:.1f} MB OK"
+            f"sim={p_sim_t:.2f}s RSS={rss_p_before:.1f}->{rss_p_after:.1f} MB (peak={peak_rss_p:.1f} MB) OK"
         )
 
     qpa_ok, eba_ok = print_auth_validation(qpa_stats, eba_stats)
@@ -276,6 +281,7 @@ def run_set(secrets, covers, set_idx, label, rows, cols):
             'sim_time_s': dealer_sim_t,
             'rss_before_mb': rss_dealer_before,
             'rss_after_mb': rss_dealer_after,
+            'peak_rss_mb': peak_rss_dealer,
             'unique_outcomes': len(counts_enc),
             'pixels_seen': n_seen,
         },
@@ -294,10 +300,21 @@ def run_set(secrets, covers, set_idx, label, rows, cols):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="QVSS Encoding (NEQR + Random Pad K + F_16 Ramp)")
+    parser.add_argument(
+        '--sets',
+        nargs='+',
+        default=SET_LABELS,
+        choices=SET_LABELS,
+        help="Subset of image sets to encode (default: A B C D E)",
+    )
+    args = parser.parse_args()
+
     print("=" * 70)
     print("QVSS ENCODING — NEQR + Random Pad K + F_16 Ramp + Separated QPA/GHZ-EBA")
     print("=" * 70)
-    for set_idx, label in enumerate(SET_LABELS):
+    for label in args.sets:
+        set_idx = SET_LABELS.index(label)
         secrets, covers = load_set_images(label, ROWS, COLS)
         run_set(secrets, covers, set_idx, label, ROWS, COLS)
     print("\nDONE. Run decoding_verification_bigger_images.py next.")

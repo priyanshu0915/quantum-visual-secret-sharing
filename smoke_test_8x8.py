@@ -45,15 +45,12 @@ from qvss_utils import (
     classical_decode,
     classical_encode_shares,
     classical_parity,
-    compare_eba_maps,
-    compare_parity_maps,
-    correlation_coefficient,
     encode_neqr,
     generate_random_pad,
     get_circuit_resource_stats,
     get_npos,
+    get_process_peak_rss_mb,
     get_process_rss_mb,
-    image_entropy,
     parse_encoding_results,
     parse_participant_channel_results,
     parse_participant_encode_verify_results,
@@ -251,6 +248,7 @@ def main():
     counts_enc = backend.run(qc_enc, shots=SHOTS).result().get_counts()
     t_enc_sim = time.time() - t1
     rss_a = get_process_rss_mb()
+    peak_rss_enc = get_process_peak_rss_mb()
 
     shares, seen_mask = parse_encoding_results(counts_enc, ROWS, COLS)
     exp_shares = classical_encode_shares(G1, G2, C1, C2, C3, pad_K)
@@ -258,7 +256,7 @@ def main():
         f"\n[1] Dealer Encoding: q={qc_enc.num_qubits}, depth={enc_res['logical_depth']}, "
         f"gates={enc_res['logical_gates']}, cx_decomp={enc_res['decomposed_cx_count']}, "
         f"1q_decomp={enc_res['decomposed_1q_count']}, build={t_enc_build:.2f}s, "
-        f"sim={t_enc_sim:.2f}s, RSS={rss_b:.1f}->{rss_a:.1f} MB"
+        f"sim={t_enc_sim:.2f}s, RSS={rss_b:.1f}->{rss_a:.1f} MB (peak={peak_rss_enc:.1f} MB)"
     )
     assert int(seen_mask.sum()) == ROWS * COLS
     share_mismatches = {}
@@ -529,6 +527,7 @@ def main():
             counts32 = backend.run(qc32, shots=shots_32).result().get_counts()
             t_sim = time.time() - t1
             rss_after = get_process_rss_mb()
+            peak_rss_32 = get_process_peak_rss_mb()
 
             parsed32 = parse_participant_channel_results(counts32, r32, c32, attack=atk)
             syn = parsed32["syndrome"]
@@ -536,7 +535,7 @@ def main():
             print(
                 f"  32x32 [{atk:<22}]: q={res32['qubits']} depth={res32['logical_depth']} "
                 f"cx={res32['decomposed_cx_count']} 1q={res32['decomposed_1q_count']} "
-                f"build={t_build:.2f}s sim={t_sim:.2f}s RSS={rss_before:.1f}->{rss_after:.1f} MB "
+                f"build={t_build:.2f}s sim={t_sim:.2f}s RSS={rss_before:.1f}->{rss_after:.1f} MB (peak={peak_rss_32:.1f} MB) "
                 f"QPA={syn['qpa_flag_pct']:.1f}% EBA_a={syn['eba_anc_flag_pct']:.1f}% EBA_t={syn['eba_tag_flag_pct']:.1f}%"
             )
             assert parsed32["pixels_seen"] == r32 * c32
@@ -568,6 +567,7 @@ def main():
                 "sim_s": t_sim,
                 "rss_before_mb": rss_before,
                 "rss_after_mb": rss_after,
+                "peak_rss_mb": peak_rss_32,
                 **parsed32,
             }
         print("  All 32x32 benchmark assertions PASSED.")
@@ -599,6 +599,7 @@ def main():
             "sim_s": t_enc_sim,
             "rss_before_mb": rss_b,
             "rss_after_mb": rss_a,
+            "peak_rss_mb": peak_rss_enc,
             "share_verification": share_mismatches,
         },
         "decode_verify": {"qpa": ver_qpa_sum, "eba": ver_eba_sum},

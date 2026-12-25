@@ -25,6 +25,7 @@ import ctypes
 import ctypes.wintypes as _wt
 import math
 import os
+import sys
 import numpy as np
 
 try:
@@ -120,8 +121,8 @@ def classical_encode_shares(G1, G2, C1, C2, C3, pad_K):
 # PROCESS MEMORY & CIRCUIT RESOURCE ACCOUNTING HELPERS
 # ─────────────────────────────────────────────────────────────────────
 
-def _win32_rss_mb():
-    """Return current process WorkingSetSize in MB via Win32 GetProcessMemoryInfo."""
+def _win32_mem_mb():
+    """Return (WorkingSetSize_MB, PeakWorkingSetSize_MB) via Win32 GetProcessMemoryInfo."""
     class _PROCESS_MEMORY_COUNTERS(ctypes.Structure):
         _fields_ = [
             ('cb', _wt.DWORD),
@@ -144,26 +145,51 @@ def _win32_rss_mb():
     pmc = _PROCESS_MEMORY_COUNTERS()
     pmc.cb = ctypes.sizeof(_PROCESS_MEMORY_COUNTERS)
     if psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
-        return float(pmc.WorkingSetSize) / (1024.0 ** 2)
-    return float('nan')
+        return (
+            float(pmc.WorkingSetSize) / (1024.0 ** 2),
+            float(pmc.PeakWorkingSetSize) / (1024.0 ** 2),
+        )
+    return (float('nan'), float('nan'))
 
 
 def get_process_rss_mb():
     """
     Return current process RSS in MB (captures C++ allocations in MQT DDSIM).
-    Uses psutil if available; falls back to Linux resource.getrusage, then Win32
-    GetProcessMemoryInfo on Windows.
+    Uses psutil if available; falls back to Linux/macOS resource.getrusage, then
+    Win32 GetProcessMemoryInfo on Windows.
     """
     if _psutil is not None:
         return float(_psutil.Process(os.getpid()).memory_info().rss) / (1024.0 ** 2)
     if _resource is not None:
-        return float(_resource.getrusage(_resource.RUSAGE_SELF).ru_maxrss) / 1024.0
+        divisor = (1024.0 ** 2) if sys.platform == 'darwin' else 1024.0
+        return float(_resource.getrusage(_resource.RUSAGE_SELF).ru_maxrss) / divisor
     if os.name == 'nt':
         try:
-            return _win32_rss_mb()
+            return _win32_mem_mb()[0]
         except Exception:
             return float('nan')
     return float('nan')
+
+
+def get_process_peak_rss_mb():
+    """
+    Return true process peak RSS (high-water mark) in MB.
+    Uses psutil peak_wset on Windows, resource.getrusage ru_maxrss on Linux/macOS,
+    Win32 PeakWorkingSetSize on Windows, or falls back to get_process_rss_mb().
+    """
+    if _psutil is not None:
+        mi = _psutil.Process(os.getpid()).memory_info()
+        if hasattr(mi, 'peak_wset'):
+            return float(mi.peak_wset) / (1024.0 ** 2)
+    if _resource is not None:
+        divisor = (1024.0 ** 2) if sys.platform == 'darwin' else 1024.0
+        return float(_resource.getrusage(_resource.RUSAGE_SELF).ru_maxrss) / divisor
+    if os.name == 'nt':
+        try:
+            return _win32_mem_mb()[1]
+        except Exception:
+            return float('nan')
+    return get_process_rss_mb()
 
 
 def get_circuit_resource_stats(qc, decompose=True):

@@ -37,7 +37,9 @@ from qvss_utils import (
     compare_eba_maps,
     compare_parity_maps,
     correlation_coefficient,
-    eba_accuracy,
+    get_circuit_resource_stats,
+    get_process_peak_rss_mb,
+    get_process_rss_mb,
     image_entropy,
     lsb_nibble_entropy,
     parse_participant_encode_verify_results,
@@ -112,10 +114,17 @@ def run_decode_verification(shares, enc_parity, enc_eba_maps, label=''):
 
 def run_secret_recovery(shares, originals, label=''):
     print(f"\n[Quantum F_16 ramp decoding (50q) — {label}]")
+    rss_before_mb = get_process_rss_mb()
     t0 = time.time()
     qc = build_decoding_circuit(shares, ROWS, COLS)
+    build_time_s = time.time() - t0
+    dec_res = get_circuit_resource_stats(qc, decompose=True)
+    t1 = time.time()
     counts = SIM_BACKEND.run(qc, shots=SHOTS).result().get_counts()
-    elapsed = time.time() - t0
+    sim_time_s = time.time() - t1
+    rss_after_mb = get_process_rss_mb()
+    peak_rss_mb = get_process_peak_rss_mb()
+
     rec = parse_recovery(counts, ROWS, COLS)
     R1, R2 = rec['R1'], rec['R2']
     R1_c, R2_c = classical_decode(shares, ROWS, COLS, fill_mode='mmse')
@@ -124,9 +133,30 @@ def run_secret_recovery(shares, originals, label=''):
 
     g1_msb = int(np.sum((originals['G1'] >> 4) == (R1 >> 4)))
     g2_msb = int(np.sum((originals['G2'] >> 4) == (R2 >> 4)))
-    print(f"  q={qc.num_qubits} sim={elapsed:.2f}s MSB4 match: G1={g1_msb}/{ROWS*COLS}, G2={g2_msb}/{ROWS*COLS}")
+    print(
+        f"  q={qc.num_qubits} gates={dec_res['logical_gates']} "
+        f"cx={dec_res['decomposed_cx_count']} 1q={dec_res['decomposed_1q_count']} "
+        f"build={build_time_s:.2f}s sim={sim_time_s:.2f}s "
+        f"RSS={rss_before_mb:.1f}->{rss_after_mb:.1f} MB (peak={peak_rss_mb:.1f} MB) "
+        f"MSB4 match: G1={g1_msb}/{ROWS*COLS}, G2={g2_msb}/{ROWS*COLS}"
+    )
     assert g1_msb == ROWS * COLS and g2_msb == ROWS * COLS
-    return R1, R2
+
+    dec_meta = {
+        'label': label,
+        'rows': ROWS,
+        'cols': COLS,
+        'shots': SHOTS,
+        **dec_res,
+        'build_time_s': build_time_s,
+        'sim_time_s': sim_time_s,
+        'rss_before_mb': rss_before_mb,
+        'rss_after_mb': rss_after_mb,
+        'peak_rss_mb': peak_rss_mb,
+        'msb4_match_G1': g1_msb,
+        'msb4_match_G2': g2_msb,
+    }
+    return R1, R2, dec_meta
 
 
 def statistical_analysis(originals, shares, R1, R2, label=''):
@@ -338,18 +368,21 @@ def main():
     print("=" * 70)
     print("QVSS DECODING VERIFICATION & STATISTICAL ANALYSIS (SETS A-E)")
     print("=" * 70)
-    all_metrics, all_lsb = [], []
+    all_metrics, all_lsb, all_dec_meta = [], [], {}
     for label in IMAGE_SETS:
         print(f"\n{'=' * 60}\n  IMAGE SET: {label}\n{'=' * 60}")
         shares, parity_maps, eba_maps, originals, _ = load_set(label)
         run_decode_verification(shares, parity_maps, eba_maps, label=f'{label}_clean')
-        R1, R2 = run_secret_recovery(shares, originals, label=label)
+        R1, R2, dec_meta = run_secret_recovery(shares, originals, label=label)
         mdf, ldf = statistical_analysis(originals, shares, R1, R2, label=label)
         all_metrics.append(mdf)
         all_lsb.append(ldf)
+        all_dec_meta[label] = dec_meta
 
         set_out = os.path.join(OUT_DIR, f'set_{label}')
         os.makedirs(set_out, exist_ok=True)
+        with open(os.path.join(set_out, 'decoding_meta.json'), 'w', encoding='utf-8') as f:
+            json.dump(dec_meta, f, indent=2)
         plot_visual_pipeline(originals, shares, R1, R2, label=label, out_dir=set_out)
         plot_histograms(originals, shares, label=label, out_dir=set_out)
         plot_qpa_eba_tamper(shares, parity_maps, eba_maps, label=label, out_dir=set_out)
@@ -357,6 +390,12 @@ def main():
         np.save(os.path.join(set_out, 'R2.npy'), R2)
         cv2.imwrite(os.path.join(set_out, 'G1_recovered.png'), R1)
         cv2.imwrite(os.path.join(set_out, 'G2_recovered.png'), R2)
+
+    # Save consolidated 50-qubit decoding resources summary
+    dec_summary_path = os.path.join(OUT_DIR, 'decoding_resources_summary.json')
+    with open(dec_summary_path, 'w', encoding='utf-8') as f:
+        json.dump(all_dec_meta, f, indent=2)
+    print(f"\nDecoding resources summary saved -> {dec_summary_path}")
 
     # Save LSB leakage audit
     lsb_all = pd.concat(all_lsb, ignore_index=True)

@@ -1,7 +1,7 @@
 {
   "image_size": "8x8",
   "shots": 8192,
-  "total_time_s": 41.71311020851135,
+  "total_time_s": 27.5524160861969,
   "encoding": {
     "qubits": 74,
     "logical_depth": 2144,
@@ -27,10 +27,11 @@
       "measure": 30
     },
     "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-    "build_s": 0.19701194763183594,
-    "sim_s": 2.2223684787750244,
-    "rss_before_mb": 111.81640625,
-    "rss_after_mb": 117.56640625,
+    "build_s": 0.12209033966064453,
+    "sim_s": 1.4461581707000732,
+    "rss_before_mb": 113.76953125,
+    "rss_after_mb": 117.19140625,
+    "peak_rss_mb": 136.515625,
     "share_verification": {
       "S1": {
         "mismatch": 0,
@@ -107,8 +108,8 @@
       "measure": 22
     },
     "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-    "build_s": 0.09167742729187012,
-    "sim_s": 0.4278223514556885,
+    "build_s": 0.09102320671081543,
+    "sim_s": 0.6444535255432129,
     "quantum_vs_classical_mismatch": {
       "R1": 0,
       "R2": 0
@@ -215,8 +216,8 @@
       "qubits": 17,
       "depth": 388,
       "gates": 687,
-      "build_s": 0.02103424072265625,
-      "sim_s": 0.04326915740966797,
+      "build_s": 0.03712272644042969,
+      "sim_s": 0.06466436386108398,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -232,8 +233,8 @@
       "qubits": 17,
       "depth": 389,
       "gates": 688,
-      "build_s": 0.02956843376159668,
-      "sim_s": 0.041249752044677734,
+      "build_s": 0.04443717002868652,
+      "sim_s": 0.059691667556762695,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -249,8 +250,8 @@
       "qubits": 17,
       "depth": 389,
       "gates": 688,
-      "build_s": 0.036003828048706055,
-      "sim_s": 0.048136234283447266,
+      "build_s": 0.04094958305358887,
+      "sim_s": 0.0482792854309082,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -266,8 +267,8 @@
       "qubits": 17,
       "depth": 389,
       "gates": 688,
-      "build_s": 0.027005434036254883,
-      "sim_s": 0.051837921142578125,
+      "build_s": 0.03906655311584473,
+      "sim_s": 0.05463719367980957,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -283,8 +284,8 @@
       "qubits": 17,
       "depth": 389,
       "gates": 689,
-      "build_s": 0.041898488998413086,
-      "sim_s": 0.05777430534362793,
+      "build_s": 0.039067983627319336,
+      "sim_s": 0.0891871452331543,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -300,8 +301,8 @@
       "qubits": 17,
       "depth": 389,
       "gates": 688,
-      "build_s": 0.03599858283996582,
-      "sim_s": 0.0812835693359375,
+      "build_s": 0.039411067962646484,
+      "sim_s": 0.08524417877197266,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -317,31 +318,31 @@
       "qubits": 18,
       "depth": 389,
       "gates": 689,
-      "build_s": 0.09839200973510742,
-      "sim_s": 0.049178123474121094,
+      "build_s": 0.05722689628601074,
+      "sim_s": 0.0967094898223877,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
         "qpa_flag_pct": 0.0,
-        "eba_anc_flag_pct": 49.54833984375,
+        "eba_anc_flag_pct": 50.06103515625,
         "eba_tag_flag_pct": 0.0,
-        "eba_any_flag_pct": 49.54833984375,
-        "combined_flag_pct": 49.54833984375
+        "eba_any_flag_pct": 50.06103515625,
+        "combined_flag_pct": 50.06103515625
       },
       "eve_stats": {
         "eve_bit_idx": 7,
         "n_eve_qubits": 1,
-        "eve_match_pct": 49.7802734375,
-        "eve_ones_pct": 50.47607421875,
-        "eve_mutual_info_bits": 1.4487943469346145e-06,
+        "eve_match_pct": 50.8544921875,
+        "eve_ones_pct": 50.06103515625,
+        "eve_mutual_info_bits": 0.0002471609382086598,
         "joint_counts": [
           [
-            2676,
-            2733
+            2751,
+            2686
           ],
           [
-            1381,
-            1402
+            1340,
+            1415
           ]
         ]
       }
@@ -350,31 +351,31 @@
       "qubits": 18,
       "depth": 389,
       "gates": 689,
-      "build_s": 0.027516841888427734,
-      "sim_s": 0.04559135437011719,
+      "build_s": 0.035303354263305664,
+      "sim_s": 0.051519155502319336,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
         "qpa_flag_pct": 0.0,
-        "eba_anc_flag_pct": 50.01220703125,
+        "eba_anc_flag_pct": 50.5859375,
         "eba_tag_flag_pct": 0.0,
-        "eba_any_flag_pct": 50.01220703125,
-        "combined_flag_pct": 50.01220703125
+        "eba_any_flag_pct": 50.5859375,
+        "combined_flag_pct": 50.5859375
       },
       "eve_stats": {
         "eve_bit_idx": 0,
         "n_eve_qubits": 1,
-        "eve_match_pct": 49.51171875,
-        "eve_ones_pct": 49.35302734375,
-        "eve_mutual_info_bits": 6.99257553487976e-05,
+        "eve_match_pct": 50.1220703125,
+        "eve_ones_pct": 50.634765625,
+        "eve_mutual_info_bits": 4.344053431742305e-06,
         "joint_counts": [
           [
-            2067,
-            2054
+            2029,
+            2071
           ],
           [
-            2082,
-            1989
+            2015,
+            2077
           ]
         ]
       }
@@ -383,31 +384,31 @@
       "qubits": 18,
       "depth": 389,
       "gates": 689,
-      "build_s": 0.02456521987915039,
-      "sim_s": 0.05162978172302246,
+      "build_s": 0.034024715423583984,
+      "sim_s": 0.05766415596008301,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
         "qpa_flag_pct": 0.0,
-        "eba_anc_flag_pct": 49.96337890625,
+        "eba_anc_flag_pct": 49.70703125,
         "eba_tag_flag_pct": 0.0,
-        "eba_any_flag_pct": 49.96337890625,
-        "combined_flag_pct": 49.96337890625
+        "eba_any_flag_pct": 49.70703125,
+        "combined_flag_pct": 49.70703125
       },
       "eve_stats": {
         "eve_bit_idx": 3,
         "n_eve_qubits": 1,
-        "eve_match_pct": 50.2685546875,
-        "eve_ones_pct": 49.93896484375,
-        "eve_mutual_info_bits": 2.0471507650089487e-05,
+        "eve_match_pct": 49.23095703125,
+        "eve_ones_pct": 50.15869140625,
+        "eve_mutual_info_bits": 0.00016880447894679872,
         "joint_counts": [
           [
-            2142,
-            2115
+            2068,
+            2144
           ],
           [
-            1959,
-            1976
+            2015,
+            1965
           ]
         ]
       }
@@ -416,16 +417,16 @@
       "qubits": 19,
       "depth": 389,
       "gates": 691,
-      "build_s": 0.028228282928466797,
-      "sim_s": 0.10431647300720215,
+      "build_s": 0.03600335121154785,
+      "sim_s": 0.06737828254699707,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
         "qpa_flag_pct": 0.0,
-        "eba_anc_flag_pct": 49.59716796875,
+        "eba_anc_flag_pct": 50.1953125,
         "eba_tag_flag_pct": 0.0,
-        "eba_any_flag_pct": 49.59716796875,
-        "combined_flag_pct": 49.59716796875
+        "eba_any_flag_pct": 50.1953125,
+        "combined_flag_pct": 50.1953125
       },
       "eve_stats": {
         "eve_bit_idx": [
@@ -433,59 +434,59 @@
           1
         ],
         "n_eve_qubits": 2,
-        "eve_bit0_match_pct": 50.5615234375,
-        "eve_bit1_match_pct": 50.5615234375,
-        "eve_bit0_mi_bits": 9.095124006291283e-05,
-        "eve_bit1_mi_bits": 9.151582842152357e-05,
+        "eve_bit0_match_pct": 49.12109375,
+        "eve_bit1_match_pct": 49.12109375,
+        "eve_bit0_mi_bits": 0.00022152980771971992,
+        "eve_bit1_mi_bits": 0.00023318715805629216,
         "eve_xor_match_pct": 100.0,
-        "eve_joint_mi_bits": 0.9858359625814618,
-        "eve_match_pct": 50.5615234375,
-        "eve_ones_pct": 50.1953125,
-        "eve_mutual_info_bits": 0.9858359625814618,
+        "eve_joint_mi_bits": 0.987083545283328,
+        "eve_match_pct": 49.12109375,
+        "eve_ones_pct": 50.18310546875,
+        "eve_mutual_info_bits": 0.987083545283328,
         "joint_counts_bit0": [
           [
-            2062,
-            2032
+            2036,
+            2123
           ],
           [
-            2018,
-            2080
+            2045,
+            1988
           ]
         ],
         "joint_counts_bit1": [
           [
-            2090,
-            2055
+            2094,
+            2073
           ],
           [
-            1995,
-            2052
+            2095,
+            1930
           ]
         ],
         "joint_counts_4x4": [
           [
-            1189,
+            1184,
             0,
             0,
-            1170
+            1208
           ],
           [
             0,
-            901,
-            885,
+            910,
+            865,
             0
           ],
           [
             0,
-            862,
-            873,
+            915,
+            852,
             0
           ],
           [
-            1133,
+            1180,
             0,
             0,
-            1179
+            1078
           ]
         ]
       }
@@ -494,8 +495,8 @@
       "qubits": 18,
       "depth": 390,
       "gates": 690,
-      "build_s": 0.043045759201049805,
-      "sim_s": 0.077789306640625,
+      "build_s": 0.042391061782836914,
+      "sim_s": 0.0439608097076416,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -510,16 +511,16 @@
         "n_eve_qubits": 1,
         "eve_match_pct": 100.0,
         "eve_xor_match_pct": 100.0,
-        "eve_ones_pct": 43.310546875,
-        "eve_mutual_info_bits": 0.9870494329756023,
+        "eve_ones_pct": 42.98095703125,
+        "eve_mutual_info_bits": 0.9857374969278825,
         "joint_counts": [
           [
-            4644,
+            4671,
             0
           ],
           [
             0,
-            3548
+            3521
           ]
         ]
       }
@@ -528,8 +529,8 @@
       "qubits": 24,
       "depth": 402,
       "gates": 708,
-      "build_s": 0.041152000427246094,
-      "sim_s": 0.08183026313781738,
+      "build_s": 0.047593116760253906,
+      "sim_s": 0.12419795989990234,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -544,17 +545,17 @@
         "n_eve_qubits": 7,
         "eve_match_pct": 100.0,
         "eve_7bit_exact_match_pct": 100.0,
-        "eve_7bit_joint_mi_bits": 5.354570087858919,
-        "max_7bit_entropy": 5.354570087858919,
-        "eve_mutual_info_bits": 5.354570087858919
+        "eve_7bit_joint_mi_bits": 5.349374092792939,
+        "max_7bit_entropy": 5.349374092792939,
+        "eve_mutual_info_bits": 5.349374092792939
       }
     },
     "xor_ff": {
       "qubits": 17,
       "depth": 389,
       "gates": 695,
-      "build_s": 0.025032520294189453,
-      "sim_s": 0.05025291442871094,
+      "build_s": 0.03420734405517578,
+      "sim_s": 0.047223567962646484,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -570,8 +571,8 @@
       "qubits": 17,
       "depth": 389,
       "gates": 688,
-      "build_s": 0.04204845428466797,
-      "sim_s": 0.048262596130371094,
+      "build_s": 0.03041863441467285,
+      "sim_s": 0.0435941219329834,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -587,8 +588,8 @@
       "qubits": 17,
       "depth": 389,
       "gates": 689,
-      "build_s": 0.04200935363769531,
-      "sim_s": 0.0638880729675293,
+      "build_s": 0.034577369689941406,
+      "sim_s": 0.041170597076416016,
       "pixels_seen": 64,
       "total_valid_shots": 8192,
       "syndrome": {
@@ -927,7 +928,7 @@
         "detected_trials": 200,
         "det_pct": 100.0,
         "analytic_det_pct": 99.98995475742794,
-        "qber_pct": 24.578125,
+        "qber_pct": 24.90625,
         "analytic_qber_pct": 25.0
       },
       "pauli_x_100pct": {
@@ -979,7 +980,7 @@
         "detected_trials": 200,
         "det_pct": 100.0,
         "analytic_det_pct": 99.99999899093102,
-        "qber_pct": 24.9765625,
+        "qber_pct": 24.375,
         "analytic_qber_pct": 25.0
       },
       "pauli_x_100pct": {
@@ -1176,10 +1177,11 @@
       "decomposed_cx_count": 1468668,
       "decomposed_1q_count": 5523739,
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_s": 0.6322271823883057,
-      "sim_s": 4.749948740005493,
-      "rss_before_mb": 122.59765625,
-      "rss_after_mb": 124.0625,
+      "build_s": 0.6161179542541504,
+      "sim_s": 4.912176609039307,
+      "rss_before_mb": 123.27734375,
+      "rss_after_mb": 125.078125,
+      "peak_rss_mb": 150.046875,
       "pixels_seen": 1024,
       "total_valid_shots": 32768,
       "syndrome": {
@@ -1200,33 +1202,34 @@
       "decomposed_cx_count": 1468669,
       "decomposed_1q_count": 5523739,
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_s": 0.5663089752197266,
-      "sim_s": 4.355701684951782,
-      "rss_before_mb": 123.99609375,
-      "rss_after_mb": 127.2890625,
+      "build_s": 0.7808489799499512,
+      "sim_s": 3.66867733001709,
+      "rss_before_mb": 124.64453125,
+      "rss_after_mb": 128.6171875,
+      "peak_rss_mb": 153.6484375,
       "pixels_seen": 1024,
       "total_valid_shots": 32768,
       "syndrome": {
         "qpa_flag_pct": 0.0,
-        "eba_anc_flag_pct": 50.1983642578125,
+        "eba_anc_flag_pct": 50.0091552734375,
         "eba_tag_flag_pct": 0.0,
-        "eba_any_flag_pct": 50.1983642578125,
-        "combined_flag_pct": 50.1983642578125
+        "eba_any_flag_pct": 50.0091552734375,
+        "combined_flag_pct": 50.0091552734375
       },
       "eve_stats": {
         "eve_bit_idx": 7,
         "n_eve_qubits": 1,
-        "eve_match_pct": 50.177001953125,
-        "eve_ones_pct": 49.98779296875,
-        "eve_mutual_info_bits": 9.629895811693635e-06,
+        "eve_match_pct": 50.1434326171875,
+        "eve_ones_pct": 50.048828125,
+        "eve_mutual_info_bits": 8.064938162259802e-06,
         "joint_counts": [
           [
-            10842,
-            10780
+            10777,
+            10746
           ],
           [
-            5546,
-            5600
+            5591,
+            5654
           ]
         ]
       }
@@ -1240,33 +1243,34 @@
       "decomposed_cx_count": 1468669,
       "decomposed_1q_count": 5523739,
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_s": 0.4642786979675293,
-      "sim_s": 4.937323093414307,
-      "rss_before_mb": 127.31640625,
-      "rss_after_mb": 131.0390625,
+      "build_s": 0.3563048839569092,
+      "sim_s": 2.011909246444702,
+      "rss_before_mb": 128.625,
+      "rss_after_mb": 130.53125,
+      "peak_rss_mb": 156.83984375,
       "pixels_seen": 1024,
       "total_valid_shots": 32768,
       "syndrome": {
         "qpa_flag_pct": 0.0,
-        "eba_anc_flag_pct": 49.9359130859375,
+        "eba_anc_flag_pct": 49.871826171875,
         "eba_tag_flag_pct": 0.0,
-        "eba_any_flag_pct": 49.9359130859375,
-        "combined_flag_pct": 49.9359130859375
+        "eba_any_flag_pct": 49.871826171875,
+        "combined_flag_pct": 49.871826171875
       },
       "eve_stats": {
         "eve_bit_idx": 0,
         "n_eve_qubits": 1,
-        "eve_match_pct": 49.957275390625,
-        "eve_ones_pct": 50.128173828125,
-        "eve_mutual_info_bits": 5.213150211179872e-07,
+        "eve_match_pct": 50.09765625,
+        "eve_ones_pct": 50.0885009765625,
+        "eve_mutual_info_bits": 2.706187985957744e-06,
         "joint_counts": [
           [
-            8178,
-            8234
+            8118,
+            8115
           ],
           [
-            8164,
-            8192
+            8237,
+            8298
           ]
         ]
       }
@@ -1280,10 +1284,11 @@
       "decomposed_cx_count": 1468670,
       "decomposed_1q_count": 5523739,
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_s": 0.6278762817382812,
-      "sim_s": 4.661471605300903,
-      "rss_before_mb": 131.04296875,
-      "rss_after_mb": 131.94140625,
+      "build_s": 0.27880215644836426,
+      "sim_s": 2.729304552078247,
+      "rss_before_mb": 130.55859375,
+      "rss_after_mb": 132.296875,
+      "peak_rss_mb": 157.6484375,
       "pixels_seen": 1024,
       "total_valid_shots": 32768,
       "syndrome": {
@@ -1298,16 +1303,16 @@
         "n_eve_qubits": 1,
         "eve_match_pct": 100.0,
         "eve_xor_match_pct": 100.0,
-        "eve_ones_pct": 48.2757568359375,
-        "eve_mutual_info_bits": 0.9991419992443067,
+        "eve_ones_pct": 48.4283447265625,
+        "eve_mutual_info_bits": 0.9992871622973147,
         "joint_counts": [
           [
-            16949,
+            16899,
             0
           ],
           [
             0,
-            15819
+            15869
           ]
         ]
       }
@@ -1321,10 +1326,11 @@
       "decomposed_cx_count": 1468682,
       "decomposed_1q_count": 5523739,
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_s": 0.5461142063140869,
-      "sim_s": 4.738050937652588,
-      "rss_before_mb": 131.9453125,
-      "rss_after_mb": 132.78515625,
+      "build_s": 0.34932875633239746,
+      "sim_s": 2.158947706222534,
+      "rss_before_mb": 132.296875,
+      "rss_after_mb": 133.26953125,
+      "peak_rss_mb": 159.046875,
       "pixels_seen": 1024,
       "total_valid_shots": 32768,
       "syndrome": {
@@ -1339,9 +1345,9 @@
         "n_eve_qubits": 7,
         "eve_match_pct": 100.0,
         "eve_7bit_exact_match_pct": 100.0,
-        "eve_7bit_joint_mi_bits": 6.460754597261196,
-        "max_7bit_entropy": 6.460754597261196,
-        "eve_mutual_info_bits": 6.460754597261196
+        "eve_7bit_joint_mi_bits": 6.467623777353329,
+        "max_7bit_entropy": 6.467623777353329,
+        "eve_mutual_info_bits": 6.467623777353329
       }
     },
     "even_bits_0_6": {
@@ -1353,10 +1359,11 @@
       "decomposed_cx_count": 1468668,
       "decomposed_1q_count": 5523741,
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_s": 0.548316240310669,
-      "sim_s": 4.380433559417725,
-      "rss_before_mb": 133.2890625,
-      "rss_after_mb": 135.1484375,
+      "build_s": 0.26035499572753906,
+      "sim_s": 2.023665189743042,
+      "rss_before_mb": 133.64453125,
+      "rss_after_mb": 135.38671875,
+      "peak_rss_mb": 160.48828125,
       "pixels_seen": 1024,
       "total_valid_shots": 32768,
       "syndrome": {

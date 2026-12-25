@@ -1,0 +1,37 @@
+{
+  "label": "C",
+  "rows": 32,
+  "cols": 32,
+  "shots": 32768,
+  "qubits": 50,
+  "logical_depth": 17941,
+  "logical_gates": 42616,
+  "logical_op_counts": {
+    "x": 30722,
+    "mcx": 11816,
+    "cx": 36,
+    "measure": 26,
+    "h": 10,
+    "barrier": 6
+  },
+  "decomposed_cx_count": 4277428,
+  "decomposed_1q_count": 16088696,
+  "decomposed_total_gates": 20366124,
+  "decomposed_depth": null,
+  "decomposed_op_counts": {
+    "rz": 12205948,
+    "sx": 3852026,
+    "barrier": 6,
+    "x": 30722,
+    "cx": 4277428,
+    "measure": 26
+  },
+  "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
+  "build_time_s": 1.4285030364990234,
+  "sim_time_s": 47.1729621887207,
+  "rss_before_mb": 186.3125,
+  "rss_after_mb": 193.765625,
+  "peak_rss_mb": 280.3828125,
+  "msb4_match_G1": 1024,
+  "msb4_match_G2": 1024
+}

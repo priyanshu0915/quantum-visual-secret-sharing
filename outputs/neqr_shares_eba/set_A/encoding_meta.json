@@ -33,10 +33,11 @@
       "measure": 34
     },
     "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-    "build_time_s": 3.2667222023010254,
-    "sim_time_s": 559.9336323738098,
-    "rss_before_mb": 105.42578125,
-    "rss_after_mb": 120.7734375,
+    "build_time_s": 2.022773265838623,
+    "sim_time_s": 830.0497949123383,
+    "rss_before_mb": 105.54296875,
+    "rss_after_mb": 77.59375,
+    "peak_rss_mb": 201.515625,
     "unique_outcomes": 1024,
     "pixels_seen": 1024
   },
@@ -64,10 +65,11 @@
         "measure": 21
       },
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_time_s": 0.3197309970855713,
-      "sim_time_s": 2.0238895416259766,
-      "rss_before_mb": 121.703125,
-      "rss_after_mb": 123.8984375,
+      "build_time_s": 0.5888922214508057,
+      "sim_time_s": 4.29035758972168,
+      "rss_before_mb": 79.2734375,
+      "rss_after_mb": 85.39453125,
+      "peak_rss_mb": 201.515625,
       "pixels_seen": 1024
     },
     "S2": {
@@ -93,10 +95,11 @@
         "measure": 21
       },
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_time_s": 0.3405139446258545,
-      "sim_time_s": 1.8781113624572754,
-      "rss_before_mb": 124.2734375,
-      "rss_after_mb": 126.921875,
+      "build_time_s": 0.6352405548095703,
+      "sim_time_s": 3.768305540084839,
+      "rss_before_mb": 86.08203125,
+      "rss_after_mb": 88.45703125,
+      "peak_rss_mb": 201.515625,
       "pixels_seen": 1024
     },
     "S3": {
@@ -122,10 +125,11 @@
         "measure": 21
       },
       "decomp_method": "exact_unique_op_transpile_sum_basis_cx_rz_sx_x_opt0",
-      "build_time_s": 0.6031866073608398,
-      "sim_time_s": 2.672154188156128,
-      "rss_before_mb": 127.09765625,
-      "rss_after_mb": 128.05859375,
+      "build_time_s": 0.6286904811859131,
+      "sim_time_s": 4.2108314037323,
+      "rss_before_mb": 88.6953125,
+      "rss_after_mb": 90.078125,
+      "peak_rss_mb": 201.515625,
       "pixels_seen": 1024
     }
   },
