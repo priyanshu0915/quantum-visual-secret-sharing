@@ -1,0 +1,2988 @@
+# Directory Structure
+
+`
+compute_8bit_psnr.py
+compute_all_psnr.py
+compute_results_metrics.py
+convert_nbs.py
+decoding_verification_bigger_images.py
+decoding_verification_robustness_bigger_images.py
+encoding_eba_bigger_images.py
+extract_all_pdfs.py
+fix_tex.py
+qvss_utils.py
+robust_convert.py
+smoke_test_8x8.py
+verify_fix.py
+`
+
+# Files
+
+## File: compute_8bit_psnr.py
+
+`python
+"""
+Compute PSNR/SSIM between FULL 8-bit original secrets and 4-bit recovered images.
+This shows the actual reconstruction quality loss due to nibble-level recovery.
+"""
+import os
+import numpy as np
+import cv2
+
+# ── Paths ──
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+SHARE_DIR = os.path.join(PROJECT_ROOT, 'neqr_shares_eba', 'set_A')
+RECOV_DIR = os.path.join(PROJECT_ROOT, 'neqr_recovered_bigimages', 'set_A')
+
+def calc_metrics(orig, rec):
+    """PSNR, SSIM, MSE between two uint8 images."""
+    orig_f = orig.astype(float)
+    rec_f  = rec.astype(float)
+    mse    = float(np.mean((orig_f - rec_f) ** 2))
+    psnr   = 10.0 * np.log10(255.0 ** 2 / mse) if mse > 0 else float('inf')
+    C1, C2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
+    m1, m2 = orig_f.mean(), rec_f.mean()
+    s1, s2 = orig_f.var(),  rec_f.var()
+    s12    = float(np.mean((orig_f - m1) * (rec_f - m2)))
+    ssim   = ((2*m1*m2 + C1) * (2*s12 + C2)) / ((m1**2 + m2**2 + C1) * (s1 + s2 + C2))
+    return {
+        'MSE':         mse,
+        'PSNR':        psnr,
+        'SSIM':        float(ssim),
+        'px_mismatch': int(np.sum(orig != rec)),
+    }
+
+# ── Load originals (full 8-bit) ──
+G1_orig = cv2.imread(os.path.join(SHARE_DIR, 'G1_original.png'), cv2.IMREAD_GRAYSCALE)
+G2_orig = cv2.imread(os.path.join(SHARE_DIR, 'G2_original.png'), cv2.IMREAD_GRAYSCALE)
+
+# ── Load recovered (4-bit, stored as 8-bit PNGs) ──
+G1_rec = cv2.imread(os.path.join(RECOV_DIR, 'G1_recovered.png'), cv2.IMREAD_GRAYSCALE)
+G2_rec = cv2.imread(os.path.join(RECOV_DIR, 'G2_recovered.png'), cv2.IMREAD_GRAYSCALE)
+
+print("=" * 70)
+print("PSNR COMPARISON: Full 8-bit Original vs 4-bit Recovered")
+print("=" * 70)
+
+# ── Comparison 1: Nibble-level (current paper approach) ──
+G1_msb = ((G1_orig >> 4) << 4).astype(np.uint8)
+G2_msb = ((G2_orig >> 4) << 4).astype(np.uint8)
+
+m1_nibble = calc_metrics(G1_msb, G1_rec)
+m2_nibble = calc_metrics(G2_msb, G2_rec)
+
+print("\n── Current approach: MSB nibble vs MSB nibble (4-bit to 4-bit) ──")
+p1 = '+∞' if m1_nibble['PSNR'] == float('inf') else f"{m1_nibble['PSNR']:.4f}"
+p2 = '+∞' if m2_nibble['PSNR'] == float('inf') else f"{m2_nibble['PSNR']:.4f}"
+print(f"  G1: PSNR={p1} dB  SSIM={m1_nibble['SSIM']:.6f}  MSE={m1_nibble['MSE']:.4f}  px_mm={m1_nibble['px_mismatch']}")
+print(f"  G2: PSNR={p2} dB  SSIM={m2_nibble['SSIM']:.6f}  MSE={m2_nibble['MSE']:.4f}  px_mm={m2_nibble['px_mismatch']}")
+
+# ── Comparison 2: Full 8-bit original vs 4-bit recovered (THE ONE YOU WANT) ──
+m1_full = calc_metrics(G1_orig, G1_rec)
+m2_full = calc_metrics(G2_orig, G2_rec)
+
+print("\n── YOUR REQUEST: Full 8-bit original vs 4-bit recovered ──")
+p1f = '+∞' if m1_full['PSNR'] == float('inf') else f"{m1_full['PSNR']:.4f}"
+p2f = '+∞' if m2_full['PSNR'] == float('inf') else f"{m2_full['PSNR']:.4f}"
+print(f"  G1: PSNR={p1f} dB  SSIM={m1_full['SSIM']:.6f}  MSE={m1_full['MSE']:.4f}  px_mm={m1_full['px_mismatch']}")
+print(f"  G2: PSNR={p2f} dB  SSIM={m2_full['SSIM']:.6f}  MSE={m2_full['MSE']:.4f}  px_mm={m2_full['px_mismatch']}")
+
+# ── Theoretical analysis ──
+print("\n── Theoretical analysis ──")
+print("  Recovery extracts MSB nibble (4 high bits) and shifts left by 4.")
+print("  Lost information = LSB nibble (low 4 bits) of each pixel.")
+print(f"  Max possible per-pixel error = 15 (0x0F)")
+print(f"  Theoretical worst-case MSE for uniform random LSBs = E[(x&0x0F)^2]")
+
+# Compute actual LSB distribution stats
+g1_lsb = (G1_orig & 0x0F).astype(float)
+g2_lsb = (G2_orig & 0x0F).astype(float)
+print(f"\n  G1 LSB nibble: mean={g1_lsb.mean():.2f}  std={g1_lsb.std():.2f}  max={g1_lsb.max():.0f}")
+print(f"  G2 LSB nibble: mean={g2_lsb.mean():.2f}  std={g2_lsb.std():.2f}  max={g2_lsb.max():.0f}")
+print(f"  G1 actual LSB MSE = {float(np.mean(g1_lsb**2)):.4f}")
+print(f"  G2 actual LSB MSE = {float(np.mean(g2_lsb**2)):.4f}")
+
+# Theoretical uniform: E[X^2] for X uniform in {0..15} = (0^2+1^2+...+15^2)/16 = 1240/16 = 77.5
+print(f"  Theoretical uniform LSB MSE = {sum(x**2 for x in range(16))/16:.1f}")
+print(f"  Theoretical uniform PSNR = {10*np.log10(255**2/77.5):.2f} dB")
+
+print("\n" + "=" * 70)
+print("DONE")
+`
+
+## File: compute_all_psnr.py
+
+`python
+"""
+Complete PSNR analysis — all meaningful comparison modes.
+Understanding what Kapadiya 2018 actually measured vs what we measure.
+"""
+import os
+import numpy as np
+import cv2
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.dirname(SCRIPT_DIR)
+SHARE_DIR = os.path.join(BASE, 'neqr_shares_eba', 'set_A')
+RECOV_DIR = os.path.join(BASE, 'neqr_recovered_bigimages', 'set_A')
+
+def calc_metrics(orig, rec):
+    orig_f = orig.astype(float)
+    rec_f  = rec.astype(float)
+    mse    = float(np.mean((orig_f - rec_f) ** 2))
+    psnr   = 10.0 * np.log10(255.0 ** 2 / mse) if mse > 0 else float('inf')
+    C1, C2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
+    m1, m2 = orig_f.mean(), rec_f.mean()
+    s1, s2 = orig_f.var(),  rec_f.var()
+    s12    = float(np.mean((orig_f - m1) * (rec_f - m2)))
+    ssim   = ((2*m1*m2 + C1) * (2*s12 + C2)) / ((m1**2 + m2**2 + C1) * (s1 + s2 + C2))
+    return mse, psnr, float(ssim)
+
+def fmt_psnr(p): return '+inf' if p == float('inf') else f"{p:.4f}"
+
+# Load everything
+G1 = cv2.imread(os.path.join(SHARE_DIR, 'G1_original.png'), cv2.IMREAD_GRAYSCALE)
+G2 = cv2.imread(os.path.join(SHARE_DIR, 'G2_original.png'), cv2.IMREAD_GRAYSCALE)
+C1 = cv2.imread(os.path.join(SHARE_DIR, 'C1_original.png'), cv2.IMREAD_GRAYSCALE)
+C2 = cv2.imread(os.path.join(SHARE_DIR, 'C2_original.png'), cv2.IMREAD_GRAYSCALE)
+C3 = cv2.imread(os.path.join(SHARE_DIR, 'C3_original.png'), cv2.IMREAD_GRAYSCALE)
+S1 = np.load(os.path.join(SHARE_DIR, 'S1.npy'))
+S2 = np.load(os.path.join(SHARE_DIR, 'S2.npy'))
+S3 = np.load(os.path.join(SHARE_DIR, 'S3.npy'))
+G1_rec = cv2.imread(os.path.join(RECOV_DIR, 'G1_recovered.png'), cv2.IMREAD_GRAYSCALE)
+G2_rec = cv2.imread(os.path.join(RECOV_DIR, 'G2_recovered.png'), cv2.IMREAD_GRAYSCALE)
+
+print("=" * 75)
+print("COMPLETE PSNR ANALYSIS")
+print("=" * 75)
+
+# =====================================================================
+# 1. SHARE vs COVER (what Kapadiya 2018 reports as ~32 dB)
+# =====================================================================
+print("\n--- METRIC 1: Share vs Cover (Kapadiya's ~32 dB claim) ---")
+print("  This measures how much the share looks like the original cover image.")
+print("  Since MSB nibble of share = MSB nibble of cover, difference is in LSB only.\n")
+
+for sname, share, cover, cname in [('S1', S1, C1, 'C1'),
+                                     ('S2', S2, C2, 'C2'),
+                                     ('S3', S3, C3, 'C3')]:
+    mse, psnr, ssim = calc_metrics(cover, share)
+    print(f"  {sname} vs {cname}: PSNR={fmt_psnr(psnr)} dB  SSIM={ssim:.6f}  MSE={mse:.4f}")
+
+# =====================================================================
+# 2. RECOVERED SECRET vs ORIGINAL SECRET (full 8-bit)
+# =====================================================================
+print("\n--- METRIC 2: Recovered secret vs Original secret (full 8-bit) ---")
+print("  This shows actual reconstruction quality. Recovery only gets MSB nibble.\n")
+
+for gname, g_orig, g_rec in [('G1', G1, G1_rec), ('G2', G2, G2_rec)]:
+    mse, psnr, ssim = calc_metrics(g_orig, g_rec)
+    print(f"  {gname}: PSNR={fmt_psnr(psnr)} dB  SSIM={ssim:.6f}  MSE={mse:.4f}")
+
+# =====================================================================
+# 3. RECOVERED SECRET vs ORIGINAL SECRET (nibble-level) — current approach
+# =====================================================================
+print("\n--- METRIC 3: Recovered vs Original MSB nibble only (current approach) ---")
+print("  Both images truncated to 4-bit precision. This is always inf.\n")
+
+for gname, g_orig, g_rec in [('G1', G1, G1_rec), ('G2', G2, G2_rec)]:
+    g_msb = ((g_orig >> 4) << 4).astype(np.uint8)
+    mse, psnr, ssim = calc_metrics(g_msb, g_rec)
+    print(f"  {gname}: PSNR={fmt_psnr(psnr)} dB  SSIM={ssim:.6f}  MSE={mse:.4f}")
+
+# =====================================================================
+# 4. ANALYSIS: Why Kapadiya gets ~32 dB for shares
+# =====================================================================
+print("\n--- ANALYSIS: Why ~32 dB for share vs cover ---")
+print("  Share MSB4 = Cover MSB4 (identical)")
+print("  Share LSB4 = secret XOR data (essentially random w.r.t. cover)")
+print("  So the only difference is in the low 4 bits.\n")
+
+# For a pixel where MSB4 matches but LSB4 is random:
+# error = cover_LSB4 - share_LSB4 (mod 16)
+# Theoretical MSE for uniform random LSB = E[(a-b)^2] where a,b in {0..15}
+# E[(a-b)^2] = (2 * sum_{k=1}^{15} k^2 * (16-k)) / 16^2
+diffs = []
+for a in range(16):
+    for b in range(16):
+        diffs.append((a - b) ** 2)
+theoretical_mse = np.mean(diffs)
+theoretical_psnr = 10 * np.log10(255**2 / theoretical_mse)
+print(f"  Theoretical MSE (uniform random LSB4 diff) = {theoretical_mse:.2f}")
+print(f"  Theoretical PSNR = {theoretical_psnr:.2f} dB")
+
+# Actual MSB nibble match check
+print("\n  Verification — MSB nibble match between share and cover:")
+for sname, share, cover, cname in [('S1', S1, C1, 'C1'),
+                                     ('S2', S2, C2, 'C2'),
+                                     ('S3', S3, C3, 'C3')]:
+    msb_match = np.sum((share >> 4) == (cover >> 4))
+    total = share.size
+    print(f"    {sname} vs {cname} MSB4 match: {msb_match}/{total} ({100*msb_match/total:.1f}%)")
+
+# =====================================================================
+# 5. WHAT KAPADIYA ACTUALLY CLAIMS (and what WE should report)
+# =====================================================================
+print("\n" + "=" * 75)
+print("SUMMARY: What to report in the paper")
+print("=" * 75)
+print("""
+Kapadiya 2018 reports PSNR ~32 dB for SHARE vs COVER IMAGE.
+This is the "meaningfulness" metric — how much the share looks like the cover.
+It does NOT measure secret reconstruction quality.
+
+For OUR paper, we should report BOTH:
+  1. Share vs Cover PSNR (meaningfulness) — should be ~32 dB
+  2. Recovered Secret vs Original Secret (reconstruction quality)
+     a. Nibble-level comparison = inf (lossless at 4-bit precision)
+     b. Full 8-bit comparison = ~28-29 dB (structural limit of 4-bit recovery)
+""")
+
+print("=" * 75)
+print("DONE")
+`
+
+## File: compute_results_metrics.py
+
+`python
+"""Compute all metrics needed for the Results section."""
+import sys, os, json
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, SCRIPT_DIR)
+from qvss_utils import classical_decode, extract_secret_nibble, calc_metrics, correlation_coefficient, image_entropy
+import numpy as np, cv2
+
+sets = {
+    '32x32': os.path.join('neqr_shares_eba', 'set_A'),
+    '128x128': os.path.join('neqr_shares_eba', 'patch_128x128_set_A'),
+    '256x256': os.path.join('neqr_shares_eba', 'patch_256x256_set_A'),
+}
+
+for label, folder in sets.items():
+    path = os.path.join(BASE, folder)
+    if not os.path.exists(os.path.join(path, 'G1_original.png')):
+        print(f"\n=== {label}: SKIPPED (missing files) ===")
+        continue
+    
+    print(f"\n{'='*60}")
+    print(f"IMAGE SET: {label}")
+    print(f"{'='*60}")
+    
+    G1 = cv2.imread(os.path.join(path, 'G1_original.png'), cv2.IMREAD_GRAYSCALE)
+    G2 = cv2.imread(os.path.join(path, 'G2_original.png'), cv2.IMREAD_GRAYSCALE)
+    S1 = np.load(os.path.join(path, 'S1.npy'))
+    S2 = np.load(os.path.join(path, 'S2.npy'))
+    S3 = np.load(os.path.join(path, 'S3.npy'))
+    C1 = cv2.imread(os.path.join(path, 'C1_original.png'), cv2.IMREAD_GRAYSCALE)
+    C2 = cv2.imread(os.path.join(path, 'C2_original.png'), cv2.IMREAD_GRAYSCALE)
+    C3 = cv2.imread(os.path.join(path, 'C3_original.png'), cv2.IMREAD_GRAYSCALE)
+    
+    rows, cols = G1.shape
+    
+    # --- Share vs Cover (Meaningfulness) ---
+    print("\n--- MEANINGFULNESS (Share vs Cover) ---")
+    for sname, share, cover in [('S1', S1, C1), ('S2', S2, C2), ('S3', S3, C3)]:
+        m = calc_metrics(cover, share)
+        print(f"  {sname} vs C{sname[1]}: PSNR={m['PSNR']:.2f} dB  SSIM={m['SSIM']:.4f}")
+    
+    # --- Recovery (Kapadiya-style) ---
+    print("\n--- RECOVERY (Kapadiya-style, 8-bit) ---")
+    shares = {'S1': S1, 'S2': S2, 'S3': S3}
+    R1, R2 = classical_decode(shares, rows, cols)
+    G1_rec, G2_rec = extract_secret_nibble(R1, R2)
+    m1 = calc_metrics(G1, G1_rec)
+    m2 = calc_metrics(G2, G2_rec)
+    print(f"  G1: PSNR={m1['PSNR']:.2f} dB  SSIM={m1['SSIM']:.4f}  MSE={m1['MSE']:.2f}")
+    print(f"  G2: PSNR={m2['PSNR']:.2f} dB  SSIM={m2['SSIM']:.4f}  MSE={m2['MSE']:.2f}")
+    
+    # --- MSB nibble check (lossless?) ---
+    print("\n--- MSB NIBBLE CHECK ---")
+    g1_msb_match = int(np.sum((G1 >> 4) == (G1_rec >> 4)))
+    g2_msb_match = int(np.sum((G2 >> 4) == (G2_rec >> 4)))
+    total = rows * cols
+    print(f"  G1 MSB match: {g1_msb_match}/{total} ({100*g1_msb_match/total:.1f}%)")
+    print(f"  G2 MSB match: {g2_msb_match}/{total} ({100*g2_msb_match/total:.1f}%)")
+    
+    # --- Entropy ---
+    print("\n--- ENTROPY ---")
+    for name, img in [('G1', G1), ('G2', G2), ('S1', S1), ('S2', S2), ('S3', S3), ('C1', C1), ('C2', C2), ('C3', C3)]:
+        print(f"  {name}: {image_entropy(img):.4f} bits")
+    
+    # --- Correlation Coefficients ---
+    print("\n--- CORRELATION ---")
+    for name, img in [('G1', G1), ('G2', G2), ('S1', S1), ('S2', S2), ('S3', S3)]:
+        h = correlation_coefficient(img, 'horizontal')
+        v = correlation_coefficient(img, 'vertical')
+        d = correlation_coefficient(img, 'diagonal')
+        print(f"  {name}: H={h:.4f}  V={v:.4f}  D={d:.4f}")
+    
+    # --- Meta ---
+    meta_path = os.path.join(path, 'encoding_meta.json')
+    if os.path.exists(meta_path):
+        with open(meta_path) as f:
+            meta = json.load(f)
+        print(f"\n--- CIRCUIT RESOURCES ---")
+        print(f"  Qubits: {meta.get('total_qubits', 'N/A')}")
+        print(f"  Depth:  {meta.get('depth', 'N/A')}")
+        print(f"  Gates:  {meta.get('gates', 'N/A')}")
+        print(f"  Shots:  {meta.get('shots', 'N/A')}")
+`
+
+## File: convert_nbs.py
+
+`python
+import os
+import nbformat
+import sys
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+OUT_DIR = os.path.join(SCRIPT_DIR, 'outputs', 'converted_nbs')
+os.makedirs(OUT_DIR, exist_ok=True)
+
+files = [
+    'qvss_utils.ipynb',
+    'encoding_eba_bigger_images.ipynb', 
+    'decoding_verification_bigger_images.ipynb', 
+    'decoding_verification_robustness_bigger_images.ipynb'
+]
+
+for f in files:
+    try:
+        nb_path = os.path.join(PROJECT_ROOT, f)
+        nb = nbformat.read(nb_path, as_version=4)
+        out_name = os.path.join(OUT_DIR, f.replace('.ipynb', '.py'))
+        
+        with open(out_name, 'w', encoding='utf-8') as out_f:
+            for cell in nb.cells:
+                if cell.cell_type == 'code':
+                    out_f.write(cell.source + '\n\n')
+        print(f"Converted {f} to {out_name}")
+    except Exception as e:
+        print(f"Failed to convert {f}: {e}")
+`
+
+## File: decoding_verification_bigger_images.py
+
+`python
+#!/usr/bin/env python3
+"""
+DECODING VERIFICATION — QPA + EBA + Full Statistical Analysis
+==============================================================
+This notebook is the primary analysis notebook for the paper.
+Run it on full-mode (32×32) quantum simulation outputs only.
+
+Steps:
+  1. Load shares from neqr_shares_eba/set_<label>/
+  2. QPA + EBA decode-side verification (quantum circuit)
+  3. Secret recovery (quantum decoding circuit)
+  4. Full statistical analysis:
+       PSNR, MSE, SSIM (per secret image)
+       Entropy (secrets vs shares)
+       Pixel correlation coefficients (H / V / Diagonal)
+       Histograms
+  5. QPA tamper detection demo (untampered vs 30% tampered)
+  6. EBA eavesdropping detection demo
+  7. Multi-image summary table
+
+All numbers in this notebook feed directly into the paper results section.
+"""
+
+
+import os, sys, json, math, time
+import numpy as np
+import cv2
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import matplotlib.gridspec as gridspec
+from matplotlib.colors import LinearSegmentedColormap
+import pandas as pd
+
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from mqt.ddsim import DDSIMProvider
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, SCRIPT_DIR)
+from qvss_utils import (
+    to_bits, classical_parity, image_entropy, calc_metrics,
+    correlation_coefficient, get_npos,
+    build_share_qpa_eba_circuit, parse_qpa_eba_counts,
+    build_decoding_circuit, parse_recovery,
+    classical_decode, extract_secret_nibble,
+    compare_parity_maps, compare_eba_maps, eba_accuracy,
+    apply_tampering,
+)
+
+# ═══════════════════════════════════════════════════════════════════
+# CONFIGURATION
+# ═══════════════════════════════════════════════════════════════════
+# Defaults to parent saved shares; switch to os.path.join(SCRIPT_DIR, 'outputs', 'neqr_shares_eba')
+# after running a fresh encoding inside qvss_sanity_check.
+SHARE_DIR = os.path.join(PROJECT_ROOT, 'neqr_shares_eba')
+OUT_DIR   = os.path.join(SCRIPT_DIR, 'outputs', 'neqr_recovered_bigimages')
+ROWS      = 32
+COLS      = 32
+BITS      = 8
+SHOTS     = 8192
+
+# Image set labels to analyse (must match encoding labels)
+IMAGE_SETS = ['A']   # add more labels e.g. ['A', 'B', 'C'] for multi-image
+
+provider    = DDSIMProvider()
+SIM_BACKEND = provider.get_backend('qasm_simulator')
+os.makedirs(OUT_DIR, exist_ok=True)
+print(f"[Config]  SHARE_DIR={SHARE_DIR}  ROWS={ROWS}  COLS={COLS}  SHOTS={SHOTS}")
+
+
+# ── Loading helpers ───────────────────────────────────────────────────
+def load_set(label):
+    """Load shares, parity maps, eba_maps and originals for one image set."""
+    set_dir = os.path.join(SHARE_DIR, f'set_{label}')
+    print(f"\n[Loading set '{label}' from {set_dir}]")
+
+    shares, parity_maps, eba_maps = {}, {}, {}
+    for name in ('S1', 'S2', 'S3'):
+        p = os.path.join(set_dir, f'{name}.npy')
+        shares[name] = np.load(p)
+        print(f"  {name}: {shares[name].shape}  "
+              f"min={shares[name].min()}  max={shares[name].max()}")
+
+        pp = os.path.join(set_dir, f'parity_map_{name}.npy')
+        parity_maps[name] = np.load(pp) if os.path.exists(pp) else             -np.ones((ROWS, COLS), int)
+
+        ep = os.path.join(set_dir, f'eba_map_{name}.npy')
+        eba_maps[name] = np.load(ep).astype(int) if os.path.exists(ep) else             np.zeros((ROWS, COLS), int)
+
+    originals = {}
+    for i in range(1, 3):
+        p = os.path.join(set_dir, f'G{i}_original.png')
+        img = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
+        if img is not None:
+            originals[f'G{i}'] = img
+            print(f"  G{i} original loaded: {img.shape}")
+    for i in range(1, 4):
+        p = os.path.join(set_dir, f'C{i}_original.png')
+        img = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
+        if img is not None:
+            originals[f'C{i}'] = img
+
+    meta = {}
+    mp = os.path.join(set_dir, 'encoding_meta.json')
+    if os.path.exists(mp):
+        with open(mp) as f: meta = json.load(f)
+        print(f"  Encoding meta loaded: qpa_ok={meta.get('qpa_ok')}, "
+              f"eba_ok={meta.get('eba_ok')}")
+
+    return shares, parity_maps, eba_maps, originals, meta
+
+
+def print_auth_result(qpa_stats, eba_stats, label=''):
+    """Print QPA and EBA accuracy table."""
+    print(f"  ── Auth [{label}] ──────────────────────────")
+    print(f"  {'Share':<6} {'QPA correct':<16} {'QPA acc%':<12} "
+          f"{'EBA correct':<16} {'EBA acc%':<12} Status")
+    for s in ['S1','S2','S3']:
+        qt = qpa_stats[s]['correct'] + qpa_stats[s]['wrong']
+        qa = 100*qpa_stats[s]['correct']/max(1,qt)
+        et = eba_stats[s]['correct'] + eba_stats[s]['wrong']
+        ea = 100*eba_stats[s]['correct']/max(1,et)
+        ok = '✓ PASS' if qa >= 99 and ea >= 99 else '✗ FAIL'
+        print(f"  {s:<6} {qpa_stats[s]['correct']}/{qt:<12} {qa:<12.2f} "
+              f"{eba_stats[s]['correct']}/{et:<12} {ea:<12.2f} {ok}")
+
+
+# ── Quantum decode-side verification ─────────────────────────────────
+def run_decode_verification(shares, enc_parity, enc_eba_maps, label=''):
+    """
+    Run build_share_qpa_eba_circuit on received shares.
+    Checks:
+      1. QPA accuracy  (Bell parity consistent with share values)
+      2. EBA accuracy  (Bell correlations intact = no eavesdropping)
+      3. Compare parity maps  (encoding vs decoding = tamper detection)
+      4. Compare EBA MSB maps (encoding vs decoding = MSB tamper detection)
+    """
+    print(f"\n[Decode-side QPA+EBA verification — {label}]")
+    t0 = time.time()
+    qc      = build_share_qpa_eba_circuit(shares, ROWS, COLS)
+    counts  = SIM_BACKEND.run(qc, shots=SHOTS).result().get_counts()
+    elapsed = time.time() - t0
+    print(f"  Circuit: {qc.num_qubits} qubits  depth={qc.depth()}  time={elapsed:.1f}s")
+
+    dec_shares, dec_parity, qpa_stats, eba_stats =         parse_qpa_eba_counts(counts, ROWS, COLS)
+
+    print_auth_result(qpa_stats, eba_stats, label)
+
+    print("\n  QPA tamper comparison (enc parity vs dec parity):")
+    qpa_cmp = compare_parity_maps(enc_parity, dec_parity, ROWS, COLS, label=label)
+
+    print("\n  EBA MSB comparison (enc eba_map vs decoded share MSBs):")
+    eba_cmp = compare_eba_maps(enc_eba_maps, dec_shares, ROWS, COLS, label=label)
+
+    ea = eba_accuracy(eba_stats)
+    print(f"\n  EBA eavesdrop check: "
+          f"S1={ea['S1']:.2f}%  S2={ea['S2']:.2f}%  S3={ea['S3']:.2f}%  "
+          f"(~100%=clean, ~50%=eavesdropped)")
+
+    return dec_shares, dec_parity, qpa_stats, eba_stats, qpa_cmp, eba_cmp
+
+
+def run_secret_recovery(shares, label=''):
+    """Run build_decoding_circuit to recover R1 and R2."""
+    print(f"\n[Secret recovery — {label}]")
+    t0 = time.time()
+    qc      = build_decoding_circuit(shares, ROWS, COLS)
+    counts  = SIM_BACKEND.run(qc, shots=SHOTS).result().get_counts()
+    elapsed = time.time() - t0
+    rec = parse_recovery(counts, ROWS, COLS)
+    R1, R2  = rec['R1'], rec['R2']
+    G1_disp, G2_disp = extract_secret_nibble(R1, R2)
+    print(f"  Done in {elapsed:.1f}s")
+    print(f"  R1: range=[{R1.min()},{R1.max()}]  "
+          f"G1_disp: range=[{G1_disp.min()},{G1_disp.max()}]")
+    print(f"  R2: range=[{R2.min()},{R2.max()}]  "
+          f"G2_disp: range=[{G2_disp.min()},{G2_disp.max()}]")
+    return R1, R2, G1_disp, G2_disp
+
+
+# ── Statistical analysis ──────────────────────────────────────────────
+def statistical_analysis(originals, shares, G1_disp, G2_disp, label=''):
+    """
+    Full statistical analysis for the paper.
+    Returns metrics_df (DataFrame) and correlation_df (DataFrame).
+    """
+    print(f"\n[Statistical analysis — {label}]")
+    print("=" * 70)
+
+    # ── PSNR / SSIM / MSE ───────────────────────────────────────────
+    metrics_rows = []
+    G1_orig = originals.get('G1')
+    G2_orig = originals.get('G2')
+
+    if G1_orig is not None:
+        # Compare full 8-bit image (Kapadiya-style decode)
+        m = calc_metrics(G1_orig, G1_disp)
+        m['image'] = 'G1 (8-bit)'; m['label'] = label
+        metrics_rows.append(m)
+        psnr_str = '+∞' if m['PSNR'] == float('inf') else f"{m['PSNR']:.4f}"
+        print(f"  G1: PSNR={psnr_str} dB  SSIM={m['SSIM']:.6f}  MSE={m['MSE']:.4f}  "
+              f"px_mismatch={m['px_mismatch']}")
+
+    if G2_orig is not None:
+        # Compare full 8-bit image for G2
+        m = calc_metrics(G2_orig, G2_disp)
+        m['image'] = 'G2 (8-bit)'; m['label'] = label
+        metrics_rows.append(m)
+        psnr_str = '+∞' if m['PSNR'] == float('inf') else f"{m['PSNR']:.4f}"
+        print(f"  G2: PSNR={psnr_str} dB  SSIM={m['SSIM']:.6f}  MSE={m['MSE']:.4f}  "
+              f"px_mismatch={m['px_mismatch']}")
+
+    # ── Entropy ──────────────────────────────────────────────────────
+    print("\n  Entropy (bits):")
+    imgs_for_entropy = {}
+    if G1_orig is not None: imgs_for_entropy['G1 (secret)'] = G1_orig
+    if G2_orig is not None: imgs_for_entropy['G2 (secret)'] = G2_orig
+    imgs_for_entropy.update({f'S{i+1} (share)': shares[f'S{i+1}'] for i in range(3)})
+    imgs_for_entropy['G1 (recovered)'] = G1_disp
+    imgs_for_entropy['G2 (recovered)'] = G2_disp
+
+    entropy_rows = []
+    for name, img in imgs_for_entropy.items():
+        ent = image_entropy(img)
+        entropy_rows.append({'image': name, 'entropy': ent, 'label': label})
+        print(f"    {name:<22}: {ent:.4f} bits")
+
+    # ── Pixel correlation ─────────────────────────────────────────────
+    print("\n  Pixel correlation coefficients:")
+    corr_rows = []
+    for cname, cimg in [('G1', G1_orig), ('G2', G2_orig),
+                         ('S1', shares['S1']), ('S2', shares['S2']), ('S3', shares['S3']),
+                         ('G1_rec', G1_disp), ('G2_rec', G2_disp)]:
+        if cimg is None: continue
+        row = {'image': cname, 'label': label}
+        for d in ['horizontal', 'vertical', 'diagonal']:
+            cc = correlation_coefficient(cimg, d)
+            row[d] = cc
+        corr_rows.append(row)
+        print(f"    {cname:<10}: H={row['horizontal']:+.4f}  "
+              f"V={row['vertical']:+.4f}  D={row['diagonal']:+.4f}")
+
+    metrics_df = pd.DataFrame(metrics_rows) if metrics_rows else pd.DataFrame()
+    entropy_df = pd.DataFrame(entropy_rows)
+    corr_df    = pd.DataFrame(corr_rows)
+
+    return metrics_df, entropy_df, corr_df
+
+
+# ── Plot functions ────────────────────────────────────────────────────
+def upscale(img, factor=8):
+    from PIL import Image
+    return np.array(Image.fromarray(img.astype(np.uint8))
+                    .resize((img.shape[1]*factor, img.shape[0]*factor),
+                            Image.NEAREST))
+
+def plot_visual_pipeline(originals, shares, G1_disp, G2_disp,
+                         label='', out_dir=OUT_DIR):
+    """Standard paper figure: secrets → shares → recovered."""
+    DISP = 200
+    BG   = 'white'; TEXT = 'black'
+    fig  = plt.figure(figsize=(14, 11), facecolor=BG)
+    gs   = gridspec.GridSpec(3, 6, figure=fig,
+                             hspace=0.42, wspace=0.06,
+                             left=0.02, right=0.98, top=0.96, bottom=0.07)
+
+    def place(row, col, span, img, xlabel, subtitle='', border=False):
+        ax = fig.add_subplot(gs[row, col:col+span])
+        ax.imshow(upscale(img, DISP//img.shape[0]), cmap='gray', vmin=0, vmax=255)
+        ax.set_xlabel(xlabel, color=TEXT, fontsize=11, fontstyle='italic', labelpad=4)
+        ax.xaxis.set_label_position('bottom')
+        ax.axis('off')
+        if subtitle:
+            ax.set_title(subtitle, color='#444', fontsize=8.5, pad=3)
+        if border:
+            for sp in ax.spines.values():
+                sp.set_visible(True); sp.set_edgecolor('black'); sp.set_linewidth(1)
+        return ax
+
+    G1 = originals.get('G1')
+    G2 = originals.get('G2')
+    if G1 is None: G1 = np.zeros((ROWS, COLS), np.uint8)
+    if G2 is None: G2 = np.zeros((ROWS, COLS), np.uint8)
+
+    C1 = originals.get('C1', shares['S1'])
+    place(0, 0, 2, C1, '(a) Cover $C_1$',
+          f'Entropy={image_entropy(C1):.3f} bits')
+    place(0, 2, 2, G1, '(b) Secret $G_1$',
+          f'Entropy={image_entropy(G1):.3f} bits', border=True)
+    place(0, 4, 2, G2, '(c) Secret $G_2$',
+          f'Entropy={image_entropy(G2):.3f} bits', border=True)
+
+    place(1, 0, 2, shares['S1'], '(d) Share $S_1$',
+          f'Entropy={image_entropy(shares["S1"]):.3f} bits')
+    place(1, 2, 2, shares['S2'], '(e) Share $S_2$',
+          f'Entropy={image_entropy(shares["S2"]):.3f} bits')
+    place(1, 4, 2, shares['S3'], '(f) Share $S_3$',
+          f'Entropy={image_entropy(shares["S3"]):.3f} bits')
+
+    m1 = calc_metrics(G1, G1_disp)
+    m2 = calc_metrics(G2, G2_disp)
+    p1 = '+∞' if m1['PSNR']==float('inf') else f"{m1['PSNR']:.2f}"
+    p2 = '+∞' if m2['PSNR']==float('inf') else f"{m2['PSNR']:.2f}"
+
+    place(2, 1, 2, G1_disp, '(g) Recovered $R_1$',
+          f'PSNR={p1} dB  SSIM={m1["SSIM"]:.4f}', border=True)
+    place(2, 3, 2, G2_disp, '(h) Recovered $R_2$',
+          f'PSNR={p2} dB  SSIM={m2["SSIM"]:.4f}', border=True)
+
+    fig.text(0.5, 0.025,
+        '(a)–(c) Input images; (d)–(f) Meaningful shares (cover MSB + XOR-mixed secret LSB); '
+        '(g)–(h) 8-bit Kapadiya recovery (lossless MSB nibble, $S_1$ LSB approximation). '
+        f'Images {ROWS}×{COLS} displayed upscaled (nearest-neighbour).',
+        ha='center', fontsize=9, color='black', style='italic')
+
+    out = os.path.join(out_dir, f'visual_pipeline_{label}.png')
+    plt.savefig(out, dpi=220, bbox_inches='tight', facecolor=BG)
+    plt.close(); print(f"  Visual pipeline saved → {out}")
+
+
+def plot_histograms(originals, shares, G1_disp, G2_disp,
+                    label='', out_dir=OUT_DIR):
+    """Pixel distribution comparison for paper security analysis."""
+    BG='#161b22'; TEXT='#e6edf3'; BORDER='#30363d'
+    GOLD='#ffd600'; BLUE='#4fc3f7'
+    G1 = originals.get('G1', np.zeros((ROWS,COLS),np.uint8))
+    G2 = originals.get('G2', np.zeros((ROWS,COLS),np.uint8))
+    imgs  = [G1, G2, shares['S1'], shares['S2'], shares['S3']]
+    names = ['Secret $G_1$', 'Secret $G_2$', 'Share $S_1$', 'Share $S_2$', 'Share $S_3$']
+    hcols = [GOLD, GOLD, BLUE, BLUE, BLUE]
+
+    fig, axes = plt.subplots(2, 5, figsize=(22, 8))
+    fig.patch.set_facecolor(BG)
+
+    for col, (img, name, hc) in enumerate(zip(imgs, names, hcols)):
+        ai = axes[0, col]
+        ai.imshow(upscale(img), cmap='gray', vmin=0, vmax=255)
+        border_col = GOLD if col < 2 else BLUE
+        for sp in ai.spines.values():
+            sp.set_visible(True); sp.set_edgecolor(border_col); sp.set_linewidth(2)
+        ai.set_title(name, color=border_col, fontsize=10, fontweight='bold')
+        ai.axis('off')
+
+        ah = axes[1, col]
+        ah.set_facecolor('#161b22')
+        ah.tick_params(colors=TEXT, labelsize=8)
+        for sp in ah.spines.values(): sp.set_color(BORDER)
+        ah.spines['top'].set_visible(False); ah.spines['right'].set_visible(False)
+        hist, bins = np.histogram(img, bins=32, range=(0,255))
+        ah.bar(bins[:-1], hist, width=8, color=hc, alpha=0.85)
+        ent = image_entropy(img)
+        ah.set_title(f'H={ent:.3f} bits', color=TEXT, fontsize=10, fontweight='bold')
+        ah.set_xlabel('Pixel value', color=TEXT, fontsize=8)
+        ah.grid(color=BORDER, linestyle='--', alpha=0.4)
+
+    fig.suptitle(f'Pixel Distribution — Secrets vs Shares [{label}]\n'
+                 f'Meaningful shares retain cover MSB structure while raising entropy via XOR-mixed LSBs',
+                 color=TEXT, fontsize=12, fontweight='bold')
+    plt.tight_layout(pad=1.0)
+    out = os.path.join(out_dir, f'histograms_{label}.png')
+    plt.savefig(out, dpi=180, bbox_inches='tight', facecolor=BG)
+    plt.close(); print(f"  Histogram plot saved → {out}")
+
+
+def plot_qpa_eba_tamper(shares, enc_parity, enc_eba_maps,
+                        label='', out_dir=OUT_DIR):
+    """
+    QPA tamper localization + EBA MSB change map.
+    Compares encoding-time maps vs decode-time on: clean and 30%-tampered S1.
+    """
+    tc = LinearSegmentedColormap.from_list('tc', ['#0d1117', '#ff1744'])
+    BG='#161b22'; TEXT='#e6edf3'
+
+    def tamper_30(sh):
+        t = {k: v.copy() for k,v in sh.items()}
+        np.random.seed(42)
+        mask = np.random.random((ROWS, COLS)) < 0.30
+        t['S1'][mask] ^= 0xFF
+        return t, mask
+
+    t_shares, t_mask = tamper_30(shares)
+
+    def qpa_map(sh):
+        pm = {}
+        for s in ['S1','S2','S3']:
+            pm[s] = np.vectorize(classical_parity)(sh[s]).astype(int)
+        return pm
+
+    orig_parity  = qpa_map(shares)
+    tamp_parity  = qpa_map(t_shares)
+    orig_eba     = {k: ((shares[k]>>7)&1).astype(int)   for k in ['S1','S2','S3']}
+    tamp_eba_msb = {k: ((t_shares[k]>>7)&1).astype(int) for k in ['S1','S2','S3']}
+
+    fig, axes = plt.subplots(4, 3, figsize=(14, 18))
+    fig.patch.set_facecolor('#0d1117')
+
+    row_titles = ['Untampered share', '30% tampered S1',
+                  'QPA detection map', 'EBA MSB change map']
+    share_names = ['S1', 'S2', 'S3']
+
+    for col, sname in enumerate(share_names):
+        # Row 0: untampered share
+        axes[0,col].imshow(upscale(shares[sname]), cmap='gray', vmin=0, vmax=255)
+        axes[0,col].set_title(f'{sname} (clean)', color=TEXT, fontsize=10, fontweight='bold')
+        axes[0,col].axis('off')
+
+        # Row 1: tampered share
+        axes[1,col].imshow(upscale(t_shares[sname]), cmap='gray', vmin=0, vmax=255)
+        status = 'TAMPERED' if sname=='S1' else 'clean'
+        axes[1,col].set_title(f'{sname} ({status})',
+                               color='#ff1744' if sname=='S1' else TEXT,
+                               fontsize=10, fontweight='bold')
+        axes[1,col].axis('off')
+
+        # Row 2: QPA detection (encode-time parity vs decode-time parity)
+        enc_p   = np.array(enc_parity[sname])
+        det_qpa = np.where(enc_p >= 0, (enc_p != tamp_parity[sname]).astype(np.uint8), 0)
+        n_det   = int(det_qpa.sum())
+        axes[2,col].imshow(upscale(det_qpa*255), cmap=tc, vmin=0, vmax=255)
+        axes[2,col].set_title(f'QPA: {n_det} tampered px detected',
+                               color='#ff1744' if n_det>0 else '#00e676',
+                               fontsize=9, fontweight='bold')
+        axes[2,col].axis('off')
+
+        # Row 3: EBA MSB change map (encoding-time MSB vs tampered share MSB)
+        det_eba = (enc_eba_maps[sname] != tamp_eba_msb[sname]).astype(np.uint8)
+        n_eba   = int(det_eba.sum())
+        axes[3,col].imshow(upscale(det_eba*255), cmap=tc, vmin=0, vmax=255)
+        axes[3,col].set_title(f'EBA MSB: {n_eba} changes detected',
+                               color='#ff1744' if n_eba>0 else '#00e676',
+                               fontsize=9, fontweight='bold')
+        axes[3,col].axis('off')
+
+    for ax in axes.flat: ax.set_facecolor('#161b22')
+    for row_idx, rtitle in enumerate(row_titles):
+        axes[row_idx, 0].set_ylabel(rtitle, color='#ffd600',
+                                     fontsize=10, fontweight='bold', labelpad=8)
+
+    fig.suptitle(f'QPA + EBA Tamper & Eavesdrop Detection [{label}]\n'
+                 f'30% full-byte tampering applied to S1 only',
+                 color=TEXT, fontsize=12, fontweight='bold', y=0.985)
+    plt.tight_layout(pad=0.6, rect=[0, 0, 1, 0.94])
+    out = os.path.join(out_dir, f'tamper_detection_{label}.png')
+    plt.savefig(out, dpi=180, bbox_inches='tight', facecolor='#0d1117')
+    plt.close(); print(f"  Tamper detection plot saved → {out}")
+
+
+# ═══════════════════════════════════════════════════════════════════
+# MAIN EXECUTION
+# ═══════════════════════════════════════════════════════════════════
+print("=" * 70)
+print("QVSS DECODING VERIFICATION & STATISTICAL ANALYSIS")
+print("=" * 70)
+
+all_metrics  = []
+all_entropy  = []
+all_corr     = []
+
+for label in IMAGE_SETS:
+    print(f"\n{'='*60}")
+    print(f"  IMAGE SET: {label}")
+    print(f"{'='*60}")
+
+    shares, parity_maps, eba_maps, originals, enc_meta = load_set(label)
+
+    # Step 1: Decode-side QPA + EBA quantum verification
+    dec_shares, dec_parity, qpa_stats, eba_stats, qpa_cmp, eba_cmp =         run_decode_verification(shares, parity_maps, eba_maps, label=f'{label}_clean')
+
+    # Step 2: Quantum secret recovery
+    R1, R2, G1_disp, G2_disp = run_secret_recovery(shares, label=label)
+
+    # Step 3: Statistical analysis
+    mdf, edf, cdf = statistical_analysis(originals, shares, G1_disp, G2_disp, label=label)
+    all_metrics.append(mdf)
+    all_entropy.append(edf)
+    all_corr.append(cdf)
+
+    # Step 4: Visual figures
+    set_out = os.path.join(OUT_DIR, f'set_{label}')
+    os.makedirs(set_out, exist_ok=True)
+    plot_visual_pipeline(originals, shares, G1_disp, G2_disp, label=label, out_dir=set_out)
+    plot_histograms(originals, shares, G1_disp, G2_disp, label=label, out_dir=set_out)
+    plot_qpa_eba_tamper(shares, parity_maps, eba_maps, label=label, out_dir=set_out)
+
+    # Save recovered images
+    np.save(os.path.join(set_out, 'R1.npy'), R1)
+    np.save(os.path.join(set_out, 'R2.npy'), R2)
+    cv2.imwrite(os.path.join(set_out, 'G1_recovered.png'), G1_disp)
+    cv2.imwrite(os.path.join(set_out, 'G2_recovered.png'), G2_disp)
+
+# ── Multi-image summary ──────────────────────────────────────────────
+if len(IMAGE_SETS) > 1 and all_metrics:
+    import pandas as pd
+    metrics_all = pd.concat(all_metrics, ignore_index=True)
+    print("\n" + "=" * 70)
+    print("MULTI-IMAGE SUMMARY")
+    print("=" * 70)
+    summary = metrics_all.groupby('image').agg(
+        PSNR_mean=('PSNR', lambda x: x[x != float('inf')].mean()),
+        SSIM_mean=('SSIM', 'mean'),
+        MSE_mean=('MSE', 'mean'),
+        px_mismatch_mean=('px_mismatch', 'mean'),
+    ).reset_index()
+    print(summary.to_string(index=False))
+    summary.to_csv(os.path.join(OUT_DIR, 'metrics_summary.csv'), index=False)
+
+print("\nDONE. Run decoding_verification_robustness.ipynb for tamper sweep.")
+`
+
+## File: decoding_verification_robustness_bigger_images.py
+
+`python
+#!/usr/bin/env python3
+"""
+ROBUSTNESS STUDY — QPA + EBA Tamper Sweep
+==========================================
+Extended analysis of how share tampering affects:
+  (a) QPA pixel-precise tamper detection rate
+  (b) EBA MSB-change detection rate
+  (c) G1 and G2 reconstruction quality (PSNR / SSIM)
+  (d) Asymmetry: S1-only vs S3-only vs all-shares tampering
+
+Tampering sweep:
+  Percentages : [0, 10, 20, 30, 50, 70] %
+  Modes       : msb (flip bit7) | lsb (flip bit0) | random (random bit) | full (XOR 0xFF)
+  Targets     : S1_only | S3_only | all
+
+Runs entirely classically on the share arrays saved by encoding.
+(Quantum circuit already validated decode correctness in decoding_verification.ipynb)
+No quantum re-simulation needed for the sweep.
+
+All results saved to CSV + paper-quality plots.
+"""
+
+
+import os, sys, json, time
+import numpy as np
+import cv2
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import matplotlib.gridspec as gridspec
+import pandas as pd
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, SCRIPT_DIR)
+from qvss_utils import (
+    classical_parity, image_entropy, calc_metrics,
+    classical_decode, extract_secret_nibble,
+    compare_parity_maps, compare_eba_maps,
+    apply_tampering,
+)
+
+# ═══════════════════════════════════════════════════════════════════
+# CONFIGURATION
+# ═══════════════════════════════════════════════════════════════════
+# Defaults to parent saved shares; switch to os.path.join(SCRIPT_DIR, 'outputs', 'neqr_shares_eba')
+# after running a fresh encoding inside qvss_sanity_check.
+SHARE_DIR = os.path.join(PROJECT_ROOT, 'neqr_shares_eba')
+OUT_DIR   = os.path.join(SCRIPT_DIR, 'outputs', 'neqr_robustness_bigimages')
+ROWS, COLS = 32, 32
+BITS       = 8
+
+# Image set to use for robustness study
+IMAGE_SET_LABEL = 'A'
+
+TAMPER_PERCENTAGES = [0, 10, 20, 30, 50, 70]
+TAMPER_MODES       = ['msb', 'lsb', 'random', 'full']
+SHARE_TARGETS      = ['S1_only', 'S3_only', 'all']
+
+os.makedirs(OUT_DIR, exist_ok=True)
+n_conditions = (len(TAMPER_PERCENTAGES)-1) * len(TAMPER_MODES) * len(SHARE_TARGETS) + 1
+print(f"[Config]  ROWS={ROWS}  COLS={COLS}  SHARE_DIR={SHARE_DIR}")
+print(f"  Sweep: {len(TAMPER_PERCENTAGES)} levels × {len(TAMPER_MODES)} modes × "
+      f"{len(SHARE_TARGETS)} targets + 1 baseline = {n_conditions} conditions")
+
+
+# ── Load shares ───────────────────────────────────────────────────────
+set_dir = os.path.join(SHARE_DIR, f'set_{IMAGE_SET_LABEL}')
+print(f"\n[Loading set '{IMAGE_SET_LABEL}' from {set_dir}]")
+
+shares      = {}
+parity_maps = {}
+eba_maps    = {}
+
+for name in ('S1', 'S2', 'S3'):
+    shares[name]      = np.load(os.path.join(set_dir, f'{name}.npy'))
+    parity_maps[name] = np.load(os.path.join(set_dir, f'parity_map_{name}.npy'))
+    eba_maps[name]    = np.load(os.path.join(set_dir, f'eba_map_{name}.npy')).astype(int)
+    print(f"  {name}: {shares[name].shape}  min={shares[name].min()}  max={shares[name].max()}")
+
+originals = {}
+for i in range(1, 3):
+    p = os.path.join(set_dir, f'G{i}_original.png')
+    img = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
+    if img is not None:
+        originals[f'G{i}'] = img
+        print(f"  G{i} original loaded")
+
+# Baseline recovery (no tampering)
+R1_base, R2_base = classical_decode(shares, ROWS, COLS)
+G1_base, G2_base = extract_secret_nibble(R1_base, R2_base)
+G1_orig = originals.get('G1', G1_base)
+G2_orig = originals.get('G2', G2_base)
+# Compare full 8-bit image (Kapadiya decode)
+G1_ref = G1_orig
+G2_ref = G2_orig
+print(f"\nBaseline recovery done.")
+
+
+# ── QPA detection function ────────────────────────────────────────────
+def qpa_detect(original_parity, tampered_shares, rows, cols):
+    """
+    Classical QPA tamper detection:
+    Compare encode-time parity map vs parity of tampered shares.
+    Returns detection stats per share.
+    """
+    results = {}
+    for sname in ['S1','S2','S3']:
+        enc_p = np.array(original_parity[sname])
+        dec_p = np.vectorize(classical_parity)(tampered_shares[sname]).astype(int)
+        valid  = enc_p >= 0
+        det    = valid & (enc_p != dec_p)
+        results[sname] = {
+            'detected':  int(det.sum()),
+            'total':     int(valid.sum()),
+            'det_pct':   100.0 * det.sum() / max(1, valid.sum()),
+            'tamper_map': det.astype(np.uint8),
+        }
+    return results
+
+
+def eba_detect(original_eba_maps, tampered_shares):
+    """
+    EBA MSB-change detection:
+    Compare encode-time MSB map vs MSB of tampered shares.
+    Detects bit-7 level tampering. Full-byte and MSB-flip modes detected at 100%.
+    """
+    results = {}
+    for sname in ['S1','S2','S3']:
+        enc_msb = original_eba_maps[sname]
+        dec_msb = ((tampered_shares[sname] >> 7) & 1).astype(int)
+        changed = (enc_msb != dec_msb).astype(np.uint8)
+        results[sname] = {
+            'detected': int(changed.sum()),
+            'total':    ROWS * COLS,
+            'det_pct':  100.0 * changed.sum() / (ROWS * COLS),
+            'change_map': changed,
+        }
+    return results
+
+
+# ── Run sweep ─────────────────────────────────────────────────────────
+print("\n" + "=" * 70)
+print("ROBUSTNESS SWEEP")
+print("=" * 70)
+
+rows_list = []
+t_start   = time.time()
+baseline_recorded = False
+
+for mode in TAMPER_MODES:
+    for target in SHARE_TARGETS:
+        for pct in TAMPER_PERCENTAGES:
+            if pct == 0:
+                if baseline_recorded:
+                    continue
+                baseline_recorded = True
+                t_shares = shares
+                t_masks  = {k: np.zeros((ROWS,COLS), bool) for k in ['S1','S2','S3']}
+                label    = 'baseline'
+            else:
+                t_shares, t_masks = apply_tampering(
+                    shares, pct, mode, target, ROWS, COLS, seed=42)
+                label = f'{mode}_{target}_{pct}pct'
+
+            R1t, R2t   = classical_decode(t_shares, ROWS, COLS)
+            G1t, G2t   = extract_secret_nibble(R1t, R2t)
+
+            # Recovery quality
+            m1 = calc_metrics(G1_ref, G1t)
+            m2 = calc_metrics(G2_ref, G2t)
+
+            # QPA detection
+            qpa_res = qpa_detect(parity_maps, t_shares, ROWS, COLS)
+
+            # EBA MSB detection
+            eba_res = eba_detect(eba_maps, t_shares)
+
+            # Actual tamper pixel count
+            actual_tampered = {k: int(t_masks[k].sum()) for k in ['S1','S2','S3']}
+
+            def recall_pct(detected, actual):
+                return 100.0 * detected / actual if actual > 0 else 0.0
+
+            row = {
+                'tamper_pct':   pct,
+                'tamper_mode':  mode if pct > 0 else 'none',
+                'share_target': target if pct > 0 else 'none',
+                # G1 metrics
+                'G1_PSNR':  m1['PSNR'],
+                'G1_SSIM':  m1['SSIM'],
+                'G1_MSE':   m1['MSE'],
+                'G1_px_mm': m1['px_mismatch'],
+                # G2 metrics
+                'G2_PSNR':  m2['PSNR'],
+                'G2_SSIM':  m2['SSIM'],
+                'G2_MSE':   m2['MSE'],
+                'G2_px_mm': m2['px_mismatch'],
+                # QPA: flag rate over all pixels AND true recall over tampered pixels
+                'S1_qpa_det_pct': qpa_res['S1']['det_pct'],
+                'S2_qpa_det_pct': qpa_res['S2']['det_pct'],
+                'S3_qpa_det_pct': qpa_res['S3']['det_pct'],
+                'S1_qpa_recall_pct': recall_pct(qpa_res['S1']['detected'], actual_tampered['S1']),
+                'S2_qpa_recall_pct': recall_pct(qpa_res['S2']['detected'], actual_tampered['S2']),
+                'S3_qpa_recall_pct': recall_pct(qpa_res['S3']['detected'], actual_tampered['S3']),
+                'S1_qpa_detected': qpa_res['S1']['detected'],
+                'S2_qpa_detected': qpa_res['S2']['detected'],
+                'S3_qpa_detected': qpa_res['S3']['detected'],
+                # EBA MSB: flag rate over all pixels AND true recall over tampered pixels
+                'S1_eba_det_pct': eba_res['S1']['det_pct'],
+                'S2_eba_det_pct': eba_res['S2']['det_pct'],
+                'S3_eba_det_pct': eba_res['S3']['det_pct'],
+                'S1_eba_recall_pct': recall_pct(eba_res['S1']['detected'], actual_tampered['S1']),
+                'S2_eba_recall_pct': recall_pct(eba_res['S2']['detected'], actual_tampered['S2']),
+                'S3_eba_recall_pct': recall_pct(eba_res['S3']['detected'], actual_tampered['S3']),
+                'S1_eba_detected': eba_res['S1']['detected'],
+                'S2_eba_detected': eba_res['S2']['detected'],
+                'S3_eba_detected': eba_res['S3']['detected'],
+                # Actual tampered pixels
+                'S1_actual_tampered': actual_tampered['S1'],
+                'S2_actual_tampered': actual_tampered['S2'],
+                'S3_actual_tampered': actual_tampered['S3'],
+            }
+            rows_list.append(row)
+
+            if pct > 0:
+                print(f"  {mode:<7} {target:<10} {pct:3d}%  "
+                      f"G1_PSNR={m1['PSNR']:.2f}  G2_PSNR={m2['PSNR']:.2f}  "
+                      f"QPA_S1_recall={row['S1_qpa_recall_pct']:.1f}%  "
+                      f"EBA_S1_recall={row['S1_eba_recall_pct']:.1f}%")
+
+print(f"\nSweep done in {time.time()-t_start:.1f}s  ({len(rows_list)} conditions)")
+
+df = pd.DataFrame(rows_list)
+csv_path = os.path.join(OUT_DIR, 'robustness_results.csv')
+df.to_csv(csv_path, index=False)
+print(f"Results saved → {csv_path}")
+
+
+# ── Plot 1: PSNR degradation vs tampering % ───────────────────────────
+BG='#0d1117'; PANEL='#161b22'; TEXT='#e6edf3'; GRID='#30363d'
+C_G1='#448aff'; C_G2='#ff9800'
+MODE_COLS = {'msb': '#4fc3f7', 'lsb': '#00e676', 'random': '#ffd600', 'full': '#ff1744'}
+MODE_LABELS = {'msb': 'MSB-only', 'lsb': 'LSB-only', 'random': 'Random bit', 'full': 'Full byte'}
+LS = {'S1_only': '-', 'S3_only': '--', 'all': ':'}
+MARK = {'S1_only': 'o', 'S3_only': 's', 'all': '^'}
+PCTS = [p for p in TAMPER_PERCENTAGES if p > 0]
+
+def sax(ax, title):
+    ax.set_facecolor(PANEL)
+    ax.tick_params(colors=TEXT, labelsize=9)
+    for sp in ax.spines.values(): sp.set_color(GRID)
+    ax.spines['top'].set_visible(False); ax.spines['right'].set_visible(False)
+    ax.grid(color=GRID, linestyle='--', alpha=0.5)
+    ax.set_title(title, color=TEXT, fontsize=11, fontweight='bold')
+
+fig, axes = plt.subplots(len(TAMPER_MODES), 2, figsize=(16, 4*len(TAMPER_MODES)))
+fig.patch.set_facecolor(BG)
+
+for row_idx, mode in enumerate(TAMPER_MODES):
+    for col_idx, (secret, col) in enumerate([('G1', C_G1), ('G2', C_G2)]):
+        ax = axes[row_idx, col_idx]
+        sax(ax, f'{secret} PSNR — {MODE_LABELS[mode]}')
+        for target in SHARE_TARGETS:
+            sub = df[(df['tamper_mode']==mode) & (df['share_target']==target)]
+            sub = sub[sub['tamper_pct']>0].sort_values('tamper_pct')
+            psnr_col = f'{secret}_PSNR'
+            vals = [min(v, 45) for v in sub[psnr_col].tolist()]
+            ax.plot(sub['tamper_pct'].tolist(), vals,
+                    color=MODE_COLS[mode], linestyle=LS[target], marker=MARK[target],
+                    linewidth=2, markersize=7, label=target)
+        ax.set_xlabel('Tampering (%)', color=TEXT)
+        ax.set_ylabel('PSNR (dB)', color=TEXT)
+        ax.legend(facecolor=PANEL, edgecolor=GRID, labelcolor=TEXT, fontsize=8)
+
+fig.suptitle('PSNR Degradation vs Tampering Percentage\nRows: mode | Cols: G1/G2 recovery',
+             color=TEXT, fontsize=13, fontweight='bold')
+plt.tight_layout(pad=1.5)
+out = os.path.join(OUT_DIR, 'psnr_degradation.png')
+plt.savefig(out, dpi=180, bbox_inches='tight', facecolor=BG)
+plt.close(); print(f"PSNR plot saved → {out}")
+
+
+# ── Plot 2: QPA detection rate (recall on tampered pixels) ────────────
+fig, axes = plt.subplots(len(TAMPER_MODES), 3, figsize=(18, 4*len(TAMPER_MODES)))
+fig.patch.set_facecolor(BG)
+
+for row_idx, mode in enumerate(TAMPER_MODES):
+    for col_idx, sname in enumerate(['S1','S2','S3']):
+        ax = axes[row_idx, col_idx]
+        sax(ax, f'QPA {sname} — {MODE_LABELS[mode]}')
+        for target in SHARE_TARGETS:
+            sub = df[(df['tamper_mode']==mode) & (df['share_target']==target)]
+            sub = sub[sub['tamper_pct']>0].sort_values('tamper_pct')
+            ax.plot(sub['tamper_pct'].tolist(),
+                    sub[f'{sname}_qpa_recall_pct'].tolist(),
+                    color=MODE_COLS[mode], linestyle=LS[target], marker=MARK[target],
+                    linewidth=2, markersize=7, label=target)
+        ax.axhline(95, color='#ffd600', linestyle=':', linewidth=1.5, label='95% threshold')
+        ax.set_ylim(0, 108)
+        ax.set_xlabel('Tampering (%)', color=TEXT)
+        ax.set_ylabel('Recall (% of tampered px)', color=TEXT)
+        ax.legend(facecolor=PANEL, edgecolor=GRID, labelcolor=TEXT, fontsize=8)
+
+fig.suptitle('QPA Pixel-Precise Tamper Detection Recall (% of Tampered Pixels)\nRows: mode | Cols: S1/S2/S3',
+             color=TEXT, fontsize=13, fontweight='bold')
+plt.tight_layout(pad=1.5)
+out = os.path.join(OUT_DIR, 'qpa_detection_rate.png')
+plt.savefig(out, dpi=180, bbox_inches='tight', facecolor=BG)
+plt.close(); print(f"QPA detection plot saved → {out}")
+
+
+# ── Plot 3: EBA MSB detection rate (recall on tampered pixels) ────────
+fig, axes = plt.subplots(len(TAMPER_MODES), 3, figsize=(18, 4*len(TAMPER_MODES)))
+fig.patch.set_facecolor(BG)
+
+for row_idx, mode in enumerate(TAMPER_MODES):
+    for col_idx, sname in enumerate(['S1','S2','S3']):
+        ax = axes[row_idx, col_idx]
+        sax(ax, f'EBA MSB {sname} — {MODE_LABELS[mode]}')
+        for target in SHARE_TARGETS:
+            sub = df[(df['tamper_mode']==mode) & (df['share_target']==target)]
+            sub = sub[sub['tamper_pct']>0].sort_values('tamper_pct')
+            ax.plot(sub['tamper_pct'].tolist(),
+                    sub[f'{sname}_eba_recall_pct'].tolist(),
+                    color=MODE_COLS[mode], linestyle=LS[target], marker=MARK[target],
+                    linewidth=2, markersize=7, label=target)
+        ax.set_ylim(0, 108)
+        ax.set_xlabel('Tampering (%)', color=TEXT)
+        ax.set_ylabel('Recall (% of tampered px)', color=TEXT)
+        ax.legend(facecolor=PANEL, edgecolor=GRID, labelcolor=TEXT, fontsize=8)
+
+fig.suptitle('EBA MSB-Change Recall (% of Tampered Pixels)\n'
+             'MSB=bit7: full/msb modes→100%, lsb→0%, random→~12.5%',
+             color=TEXT, fontsize=13, fontweight='bold')
+plt.tight_layout(pad=1.5)
+out = os.path.join(OUT_DIR, 'eba_detection_rate.png')
+plt.savefig(out, dpi=180, bbox_inches='tight', facecolor=BG)
+plt.close(); print(f"EBA detection plot saved → {out}")
+
+
+# ── Plot 4: G1 vs G2 recovery asymmetry ──────────────────────────────
+fig, axes = plt.subplots(2, len(TAMPER_MODES), figsize=(5*len(TAMPER_MODES), 10))
+fig.patch.set_facecolor(BG)
+
+for col_idx, mode in enumerate(TAMPER_MODES):
+    for row_idx, (secret, col) in enumerate([('G1', C_G1), ('G2', C_G2)]):
+        ax = axes[row_idx, col_idx]
+        sax(ax, f'{secret} — {MODE_LABELS[mode]}')
+        for target in SHARE_TARGETS:
+            sub = df[(df['tamper_mode']==mode) & (df['share_target']==target)]
+            sub = sub[sub['tamper_pct']>0].sort_values('tamper_pct')
+            vals = [min(v, 45) for v in sub[f'{secret}_PSNR'].tolist()]
+            ax.plot(sub['tamper_pct'].tolist(), vals,
+                    color=MODE_COLS[mode], linestyle=LS[target], marker=MARK[target],
+                    linewidth=2.2, markersize=8, label=target)
+        ax.set_xlabel('Tampering (%)', color=TEXT)
+        ax.set_ylabel('PSNR (dB)', color=TEXT)
+        ax.legend(facecolor=PANEL, edgecolor=GRID, labelcolor=TEXT, fontsize=8)
+
+fig.suptitle('G1 vs G2 Recovery Asymmetry — Code 1 Nibble Architecture\n'
+             'S3-only tampering degrades G2 but NOT G1 (structural property)',
+             color=TEXT, fontsize=13, fontweight='bold')
+plt.tight_layout(pad=1.5)
+out = os.path.join(OUT_DIR, 'g1_g2_asymmetry.png')
+plt.savefig(out, dpi=180, bbox_inches='tight', facecolor=BG)
+plt.close(); print(f"Asymmetry plot saved → {out}")
+
+
+# ── Summary table ─────────────────────────────────────────────────────
+print("\n" + "=" * 70)
+print("ROBUSTNESS SUMMARY — full byte tampering, S1-only target")
+print("=" * 70)
+summary = df[
+    ((df['tamper_mode']=='full') & (df['share_target']=='S1_only')) |
+    (df['tamper_mode']=='none')
+][[
+    'tamper_pct', 'tamper_mode',
+    'G1_PSNR', 'G1_SSIM', 'G2_PSNR', 'G2_SSIM',
+    'S1_qpa_det_pct', 'S1_qpa_recall_pct',
+    'S1_eba_det_pct', 'S1_eba_recall_pct',
+]].copy()
+summary['G1_PSNR'] = summary['G1_PSNR'].apply(lambda x: '+inf' if x==float('inf') else f'{x:.2f}')
+summary['G2_PSNR'] = summary['G2_PSNR'].apply(lambda x: '+inf' if x==float('inf') else f'{x:.2f}')
+print(summary.to_string(index=False))
+
+print(f"\nAll robustness outputs saved to {OUT_DIR}/")
+print("DONE.")
+`
+
+## File: encoding_eba_bigger_images.py
+
+`python
+#!/usr/bin/env python3
+"""
+ENCODING — NEQR + Code 1 + QPA + EBA
+======================================
+Two operating modes controlled by PATCH_MODE flag:
+
+  PATCH_MODE = False  (default / quantum verification mode)
+    Processes a single 32×32 image as one quantum circuit.
+    Full NEQR entanglement across all 1024 pixels simultaneously.
+    Use this for QPA/EBA metrics, statistical analysis, paper results.
+
+  PATCH_MODE = True  (visual demonstration mode)
+    Divides a larger image (e.g. 128×128) into non-overlapping 32×32 patches.
+    Each patch is processed by an independent full-NEQR circuit.
+    Intra-patch entanglement is complete; inter-patch entanglement does not exist.
+    Use this ONLY to produce presentable visual figures.
+
+Outputs saved to OUT_DIR (neqr_shares_eba/).
+
+Authentication:
+  QPA — Quantum Parity Authentication   (8 CNOT / share, 24 total)
+  EBA — Entanglement-Based Auth         (H + 2×CNOT / share, 9 total)
+  Combined overhead: 9 qubits, 33 gates  (<0.02% of total gates)
+
+Share logic (Code 1, nibble-level XOR):
+  S1[LSB4] = G1[LSB4] XOR G2[LSB4]
+  S1[MSB4] = C1[MSB4]
+  S2[LSB4] = S1[MSB4] XOR G1[MSB4]
+  S2[MSB4] = C2[MSB4]
+  S3[LSB4] = S1[MSB4] XOR S2[MSB4] XOR G2[MSB4]
+  S3[MSB4] = C3[MSB4]
+"""
+
+
+import os, sys, json, math, time
+import numpy as np
+import cv2
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import matplotlib.gridspec as gridspec
+
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from mqt.ddsim import DDSIMProvider
+
+# ── Import shared utilities ───────────────────────────────────────────
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, SCRIPT_DIR)
+from qvss_utils import (
+    to_bits, classical_parity, image_entropy, calc_metrics,
+    get_npos, encode_neqr, add_qpa, add_eba,
+    build_encoding_circuit, parse_encoding_results,
+    extract_secret_nibble,
+)
+
+# ═════════════════════════════════════════════════════════════════════
+# CONFIGURATION — edit here
+# ═════════════════════════════════════════════════════════════════════
+PATCH_MODE    = False      # False = full 32×32 quantum | True = patch-based visual
+PATCH_SIZE    = (32, 32)   # patch dimensions (use (16, 16) for faster patch demos)
+FULL_IMG_SIZE = (256, 256) # used only when PATCH_MODE = True
+
+N_SECRETS   = 2
+BITS        = 8
+SHOTS       = 8192
+OUT_DIR     = os.path.join(SCRIPT_DIR, 'outputs', 'neqr_shares_eba')  # keeps parent outputs untouched
+
+# Image sets for multi-image analysis (PATCH_MODE=False only).
+# Each entry: (secret1_path, secret2_path, cover1_path, cover2_path, cover3_path, label)
+IMAGE_SETS = [
+    (
+        os.path.join(PROJECT_ROOT, 'secret_1'),
+        os.path.join(PROJECT_ROOT, 'secret_2'),
+        os.path.join(PROJECT_ROOT, 'cover_1'),
+        os.path.join(PROJECT_ROOT, 'cover_2'),
+        os.path.join(PROJECT_ROOT, 'cover_3'),
+        'A',  # matches decoding_verification_bigger_images.py -> set_A/
+    ),
+]
+
+provider    = DDSIMProvider()
+SIM_BACKEND = provider.get_backend('qasm_simulator')
+os.makedirs(OUT_DIR, exist_ok=True)
+print("[Config]")
+print(f"  PATCH_MODE={PATCH_MODE}  PATCH_SIZE={PATCH_SIZE}")
+print(f"  FULL_IMG_SIZE={FULL_IMG_SIZE}  SHOTS={SHOTS}  OUT_DIR={OUT_DIR}")
+
+
+# ── Image loading ─────────────────────────────────────────────────────
+def load_or_generate(base_path, rows, cols, demo_type='random'):
+    """Load image resized to rows×cols, or generate random demo."""
+    for ext in ['.png', '.jpg', '.jpeg', '.tif']:
+        p = os.path.splitext(base_path)[0] + ext
+        if os.path.exists(p):
+            img = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
+            if img is not None:
+                resized = cv2.resize(img, (cols, rows), interpolation=cv2.INTER_AREA)
+                print(f"  Loaded: {os.path.basename(p)} → resized to {rows}×{cols}")
+                return resized
+    print(f"  Generating random demo ({demo_type}) for {base_path}")
+    seed = sum(ord(c) for c in base_path) % 1000
+    np.random.seed(seed)
+    img = np.random.randint(40, 215, (rows, cols), np.uint8)
+    demo_out = os.path.join(OUT_DIR, os.path.basename(base_path) + '.png')
+    cv2.imwrite(demo_out, img)
+    return img
+
+
+def verify_first_pixel(secrets, covers, shares, rows, cols):
+    """Classical ground-truth check of share values at pixel (0,0)."""
+    G1,G2 = int(secrets[0].flatten()[0]), int(secrets[1].flatten()[0])
+    C1,C2,C3 = int(covers[0].flatten()[0]), int(covers[1].flatten()[0]), int(covers[2].flatten()[0])
+    S1_exp = ((G1 & 0x0F) ^ (G2 & 0x0F)) | (C1 & 0xF0)
+    S2_lsb = ((S1_exp >> 4) ^ (G1 >> 4)) & 0x0F
+    S2_exp = S2_lsb | (C2 & 0xF0)
+    S3_lsb = ((S1_exp >> 4) ^ (S2_exp >> 4) ^ (G2 >> 4)) & 0x0F
+    S3_exp = S3_lsb | (C3 & 0xF0)
+    print("=" * 60)
+    print("SHARE VERIFICATION — pixel (0,0)")
+    print("=" * 60)
+    print(f"  G1={G1}  G2={G2}  C1={C1}  C2={C2}  C3={C3}")
+    for name, got, exp in [('S1', int(shares['S1'][0,0]), S1_exp),
+                            ('S2', int(shares['S2'][0,0]), S2_exp),
+                            ('S3', int(shares['S3'][0,0]), S3_exp)]:
+        ok = '✓ OK' if got == exp else '✗ FAIL'
+        print(f"  {name}: got={got:3d}  expected={exp:3d}  {ok}")
+
+
+def print_auth_validation(qpa_stats, eba_stats):
+    """Print QPA and EBA accuracy summary."""
+    print("\n" + "=" * 60)
+    print("AUTHENTICATION VALIDATION")
+    print("=" * 60)
+    print("QPA (Quantum Parity Authentication):")
+    for sname in ['S1','S2','S3']:
+        st = qpa_stats[sname]
+        total = st['correct'] + st['wrong']
+        acc = 100 * st['correct'] / total if total else 0
+        print(f"  {sname}: {st['correct']}/{total}  acc={acc:.2f}%  "
+              f"{'PASS' if acc >= 99 else 'FAIL'}")
+    print("EBA (Entanglement-Based Authentication):")
+    for sname in ['S1','S2','S3']:
+        st = eba_stats[sname]
+        total = st['correct'] + st['wrong']
+        acc = 100 * st['correct'] / total if total else 0
+        print(f"  {sname}: {st['correct']}/{total}  acc={acc:.2f}%  "
+              f"{'PASS' if acc >= 99 else 'FAIL'}")
+    qpa_ok = all(
+        100 * qpa_stats[s]['correct'] / max(1, qpa_stats[s]['correct'] + qpa_stats[s]['wrong']) >= 99
+        for s in ['S1','S2','S3'])
+    eba_ok = all(
+        100 * eba_stats[s]['correct'] / max(1, eba_stats[s]['correct'] + eba_stats[s]['wrong']) >= 99
+        for s in ['S1','S2','S3'])
+    print(f"\n  QPA overall: {'PASS' if qpa_ok else 'FAIL'}")
+    print(f"  EBA overall: {'PASS' if eba_ok else 'FAIL'}")
+    return qpa_ok, eba_ok
+
+
+# ── EBA proof plot ────────────────────────────────────────────────────
+def save_eba_plot(eba_stats, qpa_stats, tag='encoding', out_dir=OUT_DIR):
+    fig = plt.figure(figsize=(16, 8))
+    fig.patch.set_facecolor('#0d1117')
+    gs  = gridspec.GridSpec(2, 3, hspace=0.45, wspace=0.35)
+    BG='#161b22'; TEXT='#e6edf3'; GRID='#30363d'
+    GRN='#00e676'; RED='#ff1744'; GOLD='#ffd600'; BLUE='#448aff'
+
+    def sax(ax, title):
+        ax.set_facecolor(BG); ax.tick_params(colors=TEXT, labelsize=9)
+        ax.title.set_color(TEXT); ax.title.set_fontsize(11); ax.title.set_fontweight('bold')
+        for sp in ax.spines.values(): sp.set_edgecolor(GRID)
+        ax.set_title(title); ax.grid(color=GRID, linestyle='--', alpha=0.5)
+
+    for idx, sname in enumerate(['S1','S2','S3']):
+        ax = fig.add_subplot(gs[0, idx]); sax(ax, f'{sname} EBA Correlation')
+        st = eba_stats[sname]; total = st['correct'] + st['wrong']
+        acc = 100 * st['correct'] / total if total else 0
+        bars = ax.bar(['Correlated', 'Violated'], [acc, 100-acc], color=[GRN, RED], edgecolor=GRID)
+        ax.axhline(99, color=GOLD, linestyle='--', linewidth=1.5, label='99% threshold')
+        ax.set_ylim(0, 115); ax.set_ylabel('%', color=TEXT)
+        ax.legend(fontsize=8, labelcolor=TEXT, facecolor=BG)
+        for bar, v in zip(bars, [acc, 100-acc]):
+            ax.text(bar.get_x()+bar.get_width()/2, v+1.5, f'{v:.2f}%',
+                    ha='center', color=TEXT, fontsize=11, fontweight='bold')
+
+    ax2 = fig.add_subplot(gs[1, :]); sax(ax2, 'EBA vs QPA Per-Shot Accuracy')
+    x = np.arange(3); w = 0.3
+    eba_acc = [100*eba_stats[s]['correct']/max(1,eba_stats[s]['correct']+eba_stats[s]['wrong']) for s in ['S1','S2','S3']]
+    qpa_acc = [100*qpa_stats[s]['correct']/max(1,qpa_stats[s]['correct']+qpa_stats[s]['wrong']) for s in ['S1','S2','S3']]
+    b1 = ax2.bar(x-w/2, eba_acc, w, label='EBA (Bell corr.)', color=BLUE, edgecolor=GRID)
+    b2 = ax2.bar(x+w/2, qpa_acc, w, label='QPA (Parity)',    color=GRN,  edgecolor=GRID)
+    ax2.axhline(99, color=GOLD, linestyle='--', linewidth=1.2, label='99% threshold')
+    ax2.set_xticks(x); ax2.set_xticklabels(['S1','S2','S3'])
+    ax2.set_ylim(85, 105); ax2.set_ylabel('Accuracy %', color=TEXT)
+    ax2.legend(fontsize=9, labelcolor=TEXT, facecolor=BG)
+    for bar, v in list(zip(b1, eba_acc)) + list(zip(b2, qpa_acc)):
+        ax2.text(bar.get_x()+bar.get_width()/2, v+0.2, f'{v:.1f}%',
+                 ha='center', color=TEXT, fontsize=9, fontweight='bold')
+
+    fig.suptitle(f'EBA + QPA Authentication ({tag.upper()})\n'
+                 f'Bell |Φ+⟩: MSB==0→anc==tag, MSB==1→anc≠tag',
+                 color=TEXT, fontsize=13, fontweight='bold', y=0.99)
+    out = os.path.join(out_dir, f'eba_qpa_proof_{tag}.png')
+    plt.savefig(out, dpi=150, bbox_inches='tight', facecolor='#0d1117')
+    plt.close(); print(f"  Plot saved → {out}")
+    return out
+
+
+# ── Full-mode runner (32×32, single image set) ────────────────────────
+def run_full_mode(secrets, covers, rows, cols, label='A', out_dir=OUT_DIR):
+    """
+    Encode one set of secrets+covers using full NEQR (no patching).
+    rows × cols must equal PATCH_SIZE (32×32).
+    """
+    npy, npx, npos = get_npos(rows, cols)
+    print(f"\n[Full-mode encoding]  size={rows}×{cols}  label={label}")
+    print(f"  NPOS={npos}  TotalQ={npos+5*8+3*8+3+6}")
+
+    t0 = time.time()
+    qc = build_encoding_circuit(secrets, covers, rows, cols)
+    build_t = time.time() - t0
+    print(f"  Circuit built: {qc.num_qubits} qubits  depth={qc.depth()}  "
+          f"gates={len(qc.data)}  ({build_t:.1f}s)")
+
+    t1 = time.time()
+    counts  = SIM_BACKEND.run(qc, shots=SHOTS).result().get_counts()
+    sim_t   = time.time() - t1
+    print(f"  Simulation: {sim_t:.1f}s  unique_outcomes={len(counts)}")
+
+    shares, parity_maps, qpa_stats, eba_stats = parse_encoding_results(counts, rows, cols)
+    verify_first_pixel(secrets, covers, shares, rows, cols)
+    qpa_ok, eba_ok = print_auth_validation(qpa_stats, eba_stats)
+
+    # QPA parity map vs classical ground truth
+    print("\n[QPA parity map vs classical ground truth]")
+    for sname, img in shares.items():
+        pmap  = parity_maps[sname]
+        valid = pmap >= 0
+        if valid.any():
+            expected = np.vectorize(classical_parity)(img)
+            match    = np.sum(pmap[valid] == expected[valid])
+            total_v  = int(valid.sum())
+            print(f"  {sname}: {match}/{total_v} "
+                  f"({100*match/total_v:.1f}%)  coverage={100*total_v/(rows*cols):.1f}%")
+
+    # Save outputs
+    set_dir = os.path.join(out_dir, f'set_{label}')
+    os.makedirs(set_dir, exist_ok=True)
+    for name, img in shares.items():
+        cv2.imwrite(os.path.join(set_dir, f'{name}.png'), img)
+        np.save(os.path.join(set_dir, f'{name}.npy'), img)
+    for i, img in enumerate(secrets):
+        cv2.imwrite(os.path.join(set_dir, f'G{i+1}_original.png'), img)
+    for i, img in enumerate(covers):
+        cv2.imwrite(os.path.join(set_dir, f'C{i+1}_original.png'), img)
+    for name, pmap in parity_maps.items():
+        np.save(os.path.join(set_dir, f'parity_map_{name}.npy'), pmap)
+    for name, img in shares.items():
+        eba_map = ((img >> 7) & 1).astype(np.uint8)
+        np.save(os.path.join(set_dir, f'eba_map_{name}.npy'), eba_map)
+
+    meta = {
+        'label': label, 'mode': 'full',
+        'rows': rows, 'cols': cols, 'shots': SHOTS,
+        'total_qubits': qc.num_qubits, 'depth': qc.depth(),
+        'gates': len(qc.data), 'build_time': build_t, 'sim_time': sim_t,
+        'qpa_ok': qpa_ok, 'eba_ok': eba_ok,
+        'qpa_stats': qpa_stats, 'eba_stats': eba_stats,
+    }
+    with open(os.path.join(set_dir, 'encoding_meta.json'), 'w') as f:
+        json.dump(meta, f, indent=2)
+
+    save_eba_plot(eba_stats, qpa_stats, tag=f'encoding_{label}', out_dir=set_dir)
+
+    for sname, img in shares.items():
+        hist, _ = np.histogram(img, bins=256, range=(0,255))
+        p   = hist / img.size
+        ent = float(-np.sum(p * np.log2(p + 1e-10)))
+        print(f"  {sname}: entropy={ent:.4f} bits  "
+              f"min={img.min()}  max={img.max()}  mean={img.mean():.1f}")
+
+    print(f"\n  Saved → {set_dir}/")
+    print(f"  Total time: {build_t+sim_t:.1f}s")
+    return shares, parity_maps, qpa_stats, eba_stats, meta
+
+
+# ── Patch-mode runner ─────────────────────────────────────────────────
+def run_patch_mode(all_secrets, all_covers, img_h, img_w,
+                   ph=32, pw=32, out_dir=OUT_DIR, label='patch'):
+    """
+    Process a larger image (img_h × img_w) by dividing into ph×pw patches.
+    Each patch is encoded with a full independent NEQR+QPA+EBA circuit.
+    Intra-patch entanglement is complete; inter-patch entanglement does not exist.
+    This mode is for visual demonstration only — do not use for statistical analysis.
+    """
+    assert img_h % ph == 0 and img_w % pw == 0,         f"Image ({img_h}×{img_w}) not divisible by patch ({ph}×{pw})"
+    ny, nx     = img_h // ph, img_w // pw
+    n_patches  = ny * nx
+
+    print(f"\n[Patch-mode encoding]  image={img_h}×{img_w}  "
+          f"patch={ph}×{pw}  patches={n_patches}")
+
+    full_shares  = {k: np.zeros((img_h, img_w), np.uint8) for k in ['S1','S2','S3']}
+    full_parity  = {k: -np.ones((img_h, img_w), int)      for k in ['S1','S2','S3']}
+    acc_qpa      = {k: {'correct': 0, 'wrong': 0} for k in ['S1','S2','S3']}
+    acc_eba      = {k: {'correct': 0, 'wrong': 0} for k in ['S1','S2','S3']}
+    t_total      = 0.0
+    idx          = 0
+
+    for py in range(ny):
+        for px in range(nx):
+            idx += 1
+            y0, y1 = py * ph, (py+1) * ph
+            x0, x1 = px * pw, (px+1) * pw
+            print(f"  Patch {idx:3d}/{n_patches}  rows=[{y0}:{y1}] cols=[{x0}:{x1}]",
+                  end='  ', flush=True)
+
+            secret_p = [s[y0:y1, x0:x1] for s in all_secrets]
+            cover_p  = [c[y0:y1, x0:x1] for c in all_covers]
+
+            t0 = time.time()
+            qc = build_encoding_circuit(secret_p, cover_p, ph, pw)
+            counts = SIM_BACKEND.run(qc, shots=SHOTS).result().get_counts()
+            elapsed = time.time() - t0
+            t_total += elapsed
+
+            p_shares, p_parity, p_qpa, p_eba = parse_encoding_results(counts, ph, pw)
+            print(f"{elapsed:.1f}s")
+
+            for k in ['S1','S2','S3']:
+                full_shares[k][y0:y1, x0:x1] = p_shares[k]
+                full_parity[k][y0:y1, x0:x1] = p_parity[k]
+                acc_qpa[k]['correct'] += p_qpa[k]['correct']
+                acc_qpa[k]['wrong']   += p_qpa[k]['wrong']
+                acc_eba[k]['correct'] += p_eba[k]['correct']
+                acc_eba[k]['wrong']   += p_eba[k]['wrong']
+
+    print(f"\n  All patches done.  Total time: {t_total:.1f}s ({t_total/60:.1f} min)")
+
+    # Save
+    set_dir = os.path.join(out_dir, f'patch_{img_h}x{img_w}_{label}')
+    os.makedirs(set_dir, exist_ok=True)
+    for name, img in full_shares.items():
+        cv2.imwrite(os.path.join(set_dir, f'{name}.png'), img)
+        np.save(os.path.join(set_dir, f'{name}.npy'), img)
+        eba_map = ((img >> 7) & 1).astype(np.uint8)
+        np.save(os.path.join(set_dir, f'eba_map_{name}.npy'), eba_map)
+    for name, pmap in full_parity.items():
+        np.save(os.path.join(set_dir, f'parity_map_{name}.npy'), pmap)
+    for i, img in enumerate(all_secrets):
+        cv2.imwrite(os.path.join(set_dir, f'G{i+1}_original.png'), img)
+    for i, img in enumerate(all_covers):
+        cv2.imwrite(os.path.join(set_dir, f'C{i+1}_original.png'), img)
+
+    meta = {
+        'mode': 'patch', 'img_size': f'{img_h}x{img_w}',
+        'patch_size': f'{ph}x{pw}', 'n_patches': n_patches,
+        'shots': SHOTS, 'total_time': t_total,
+        'qpa_stats_agg': acc_qpa, 'eba_stats_agg': acc_eba,
+        'note': 'Patch mode: intra-patch entanglement only. Visual demo use only.',
+    }
+    with open(os.path.join(set_dir, 'encoding_meta.json'), 'w') as f:
+        json.dump(meta, f, indent=2)
+
+    print_auth_validation(acc_qpa, acc_eba)
+    print(f"  Saved → {set_dir}/")
+    return full_shares, full_parity, acc_qpa, acc_eba
+
+
+# ═══════════════════════════════════════════════════════════════════
+# MAIN EXECUTION
+# ═══════════════════════════════════════════════════════════════════
+print("=" * 70)
+print("QVSS ENCODING — NEQR + Code1 + QPA + EBA")
+print("=" * 70)
+
+ph, pw = PATCH_SIZE
+
+if not PATCH_MODE:
+    # ── Full quantum mode: one image set at a time ──────────────────
+    print(f"\nMode: FULL NEQR  ({ph}×{pw} per image set)")
+    for (s1_p, s2_p, c1_p, c2_p, c3_p, lbl) in IMAGE_SETS:
+        print(f"\n── Image set: {lbl} ──")
+        secrets = [load_or_generate(s1_p, ph, pw),
+                   load_or_generate(s2_p, ph, pw)]
+        covers  = [load_or_generate(c1_p, ph, pw),
+                   load_or_generate(c2_p, ph, pw),
+                   load_or_generate(c3_p, ph, pw)]
+        run_full_mode(secrets, covers, ph, pw, label=lbl)
+
+else:
+    # ── Patch mode: one large image pair ───────────────────────────
+    img_h, img_w = FULL_IMG_SIZE
+    print(f"\nMode: PATCH  ({img_h}×{img_w} → {ph}×{pw} patches)")
+    print("NOTE: Use for visual figures only, not for statistical analysis.")
+    # Use first image set paths, loaded at full resolution
+    s1_p, s2_p, c1_p, c2_p, c3_p, lbl = IMAGE_SETS[0]
+    all_secrets = [load_or_generate(s1_p, img_h, img_w),
+                   load_or_generate(s2_p, img_h, img_w)]
+    all_covers  = [load_or_generate(c1_p, img_h, img_w),
+                   load_or_generate(c2_p, img_h, img_w),
+                   load_or_generate(c3_p, img_h, img_w)]
+    run_patch_mode(all_secrets, all_covers, img_h, img_w,
+                   ph=ph, pw=pw, label=lbl)
+
+print("\nDONE. Run decoding_verification.ipynb next.")
+`
+
+## File: extract_all_pdfs.py
+
+`python
+"""
+Extract text from all literature PDFs for study.
+"""
+import os, json
+import PyPDF2
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+
+folders = [
+    os.path.join(PROJECT_ROOT, 'QVSS_literature_survey'),
+    os.path.join(PROJECT_ROOT, 'meaningful_secret_sharing'),
+]
+
+out_dir = os.path.join(SCRIPT_DIR, 'outputs', '_pdf_extracts')
+os.makedirs(out_dir, exist_ok=True)
+
+for folder in folders:
+    folder_name = os.path.basename(folder)
+    print(f"\n{'='*70}")
+    print(f"FOLDER: {folder_name}")
+    print(f"{'='*70}")
+    
+    for fname in sorted(os.listdir(folder)):
+        if not fname.lower().endswith('.pdf'):
+            continue
+        fpath = os.path.join(folder, fname)
+        base = os.path.splitext(fname)[0]
+        
+        try:
+            reader = PyPDF2.PdfReader(fpath)
+            all_text = []
+            for page in reader.pages:
+                t = page.extract_text()
+                if t:
+                    all_text.append(t)
+            
+            full_text = '\n\n'.join(all_text)
+            
+            # Save extracted text
+            out_file = os.path.join(out_dir, f"{folder_name}__{base}.txt")
+            with open(out_file, 'w', encoding='utf-8') as f:
+                f.write(full_text)
+            
+            # Print summary
+            n_pages = len(reader.pages)
+            n_chars = len(full_text)
+            # Get first 500 chars as preview
+            preview = full_text[:500].replace('\n', ' ').strip()
+            print(f"\n  [{fname}] — {n_pages} pages, {n_chars} chars")
+            print(f"    Preview: {preview[:200]}...")
+            
+        except Exception as e:
+            print(f"\n  [{fname}] — ERROR: {e}")
+
+print(f"\n\nAll extracts saved to: {out_dir}")
+`
+
+## File: fix_tex.py
+
+`python
+import os
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+tex_path = os.path.join(SCRIPT_DIR, 'outputs', 'final_paper_fixed.tex')
+if not os.path.exists(tex_path):
+    raise FileNotFoundError(f"Missing input TeX file: {tex_path}")
+
+with open(tex_path, 'r', encoding='utf-8') as f:
+    t = f.read()
+
+# Fix the broken 2^n+1 tags caused by blind regex
+t = t.replace('$$2^n$+1$', '$2^n+1$')
+t = t.replace('$$$2^n$+1$$', '$2^n+1$')
+
+# Any double dollar signs ($$) which break inline math in middle of sentence should be $
+t = t.replace('$$', '$')
+
+with open(tex_path, 'w', encoding='utf-8') as f:
+    f.write(t)
+`
+
+## File: qvss_utils.py
+
+`python
+"""
+qvss_utils.py
+=============
+Shared utilities for the QVSS scheme.
+Imported by encoding_eba.ipynb, decoding_verification.ipynb,
+and decoding_verification_robustness.ipynb.
+
+Functions cover:
+  - Classical helpers  (parity, entropy, metrics, correlation)
+  - NEQR quantum gates (encode_neqr, add_qpa, add_eba)
+  - Circuit builders   (build_encoding_circuit,
+                        build_share_qpa_eba_circuit,
+                        build_decoding_circuit)
+  - Result parsers     (parse_encoding_results,
+                        parse_qpa_eba_counts,
+                        parse_recovery)
+  - Classical decode   (classical_decode, extract_secret_nibble)
+  - Auth comparators   (compare_parity_maps, compare_eba_maps)
+"""
+
+import math
+import numpy as np
+
+# ─────────────────────────────────────────────────────────────────────
+# CONSTANTS
+# ─────────────────────────────────────────────────────────────────────
+BITS = 8   # intensity bits per pixel (NEQR uses 8)
+
+
+# ─────────────────────────────────────────────────────────────────────
+# POSITION HELPERS
+# ─────────────────────────────────────────────────────────────────────
+
+def get_npos(rows, cols):
+    """Return (npy, npx, npos) for an image of shape rows×cols."""
+    npy = max(1, math.ceil(math.log2(rows))) if rows > 1 else 1
+    npx = max(1, math.ceil(math.log2(cols))) if cols > 1 else 1
+    return npy, npx, npy + npx
+
+
+def parse_position(cpos_val, npy, npx, rows, cols):
+    """
+    Decode a classical register integer value into (y, x) pixel coords.
+    pos register layout: pos[0..npy-1] = Y bits, pos[npy..npy+npx-1] = X bits
+    Returns (None, None) if out-of-bounds.
+    """
+    y = cpos_val & ((1 << npy) - 1)
+    x = (cpos_val >> npy) & ((1 << npx) - 1)
+    if y >= rows or x >= cols:
+        return None, None
+    return y, x
+
+
+# ─────────────────────────────────────────────────────────────────────
+# CLASSICAL HELPERS
+# ─────────────────────────────────────────────────────────────────────
+
+def to_bits(v, n):
+    """Return list of n bits of integer v (LSB first)."""
+    return [(v >> i) & 1 for i in range(n)]
+
+
+def classical_parity(val):
+    """XOR of all 8 bits of val."""
+    p = 0
+    for b in range(8):
+        p ^= (val >> b) & 1
+    return p
+
+
+def image_entropy(img):
+    """Shannon entropy in bits for a uint8 image."""
+    hist, _ = np.histogram(img.flatten(), bins=256, range=(0, 255))
+    p = hist / (img.size + 1e-12)
+    return float(-np.sum(p * np.log2(p + 1e-10)))
+
+
+def calc_metrics(orig, rec):
+    """
+    Return dict with MSE, PSNR (dB), SSIM, and px_mismatch
+    between two uint8 images of the same shape.
+    """
+    orig_f = orig.astype(float)
+    rec_f  = rec.astype(float)
+    mse    = float(np.mean((orig_f - rec_f) ** 2))
+    psnr   = 10.0 * np.log10(255.0 ** 2 / mse) if mse > 0 else float('inf')
+    C1, C2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
+    m1, m2 = orig_f.mean(), rec_f.mean()
+    s1, s2 = orig_f.var(),  rec_f.var()
+    s12    = float(np.mean((orig_f - m1) * (rec_f - m2)))
+    ssim   = ((2*m1*m2 + C1) * (2*s12 + C2)) / ((m1**2 + m2**2 + C1) * (s1 + s2 + C2))
+    return {
+        'MSE':         mse,
+        'PSNR':        psnr,
+        'SSIM':        float(ssim),
+        'px_mismatch': int(np.sum(orig != rec)),
+    }
+
+
+def correlation_coefficient(img, direction='horizontal'):
+    """
+    Pearson correlation coefficient of adjacent pixels.
+    direction: 'horizontal' | 'vertical' | 'diagonal'
+    """
+    f = img.astype(float)
+    if direction == 'horizontal':
+        a, b = f[:, :-1].flatten(), f[:, 1:].flatten()
+    elif direction == 'vertical':
+        a, b = f[:-1, :].flatten(), f[1:, :].flatten()
+    elif direction == 'diagonal':
+        a, b = f[:-1, :-1].flatten(), f[1:, 1:].flatten()
+    else:
+        raise ValueError(f"Unknown direction: {direction}")
+    num = np.sum((a - a.mean()) * (b - b.mean()))
+    den = np.sqrt(np.sum((a - a.mean()) ** 2) * np.sum((b - b.mean()) ** 2))
+    return float(num / den) if den > 1e-12 else 0.0
+
+
+# ─────────────────────────────────────────────────────────────────────
+# QUANTUM GATE BUILDERS  (add to an existing QuantumCircuit)
+# ─────────────────────────────────────────────────────────────────────
+
+def encode_neqr(qc, img, intensity_qubits, pos_qubits,
+                rows, cols, npy, npx, bits=8):
+    """
+    NEQR encoding: for each pixel (y,x) with value v, apply
+    multi-controlled-X gates to set intensity qubits when the
+    position register matches (y,x).
+    """
+    for y in range(rows):
+        for x in range(cols):
+            pixel_val  = int(img[y, x])
+            pixel_bits = to_bits(pixel_val, bits)
+            pos_y      = to_bits(y, npy)
+            pos_x      = to_bits(x, npx)
+            for bit_idx, bit_val in enumerate(pixel_bits):
+                if bit_val == 1:
+                    # Flip pos qubits where the address bit is 0
+                    for i, p in enumerate(pos_y):
+                        if not p:
+                            qc.x(pos_qubits[i])
+                    for i, p in enumerate(pos_x):
+                        if not p:
+                            qc.x(pos_qubits[npy + i])
+                    # Multi-controlled-X: set intensity bit
+                    qc.mcx(list(pos_qubits), intensity_qubits[bit_idx])
+                    # Unflip
+                    for i, p in enumerate(pos_y):
+                        if not p:
+                            qc.x(pos_qubits[i])
+                    for i, p in enumerate(pos_x):
+                        if not p:
+                            qc.x(pos_qubits[npy + i])
+
+
+def add_qpa(qc, share_regs, qpa_ancilla_regs, bits=8):
+    """
+    QPA: Quantum Parity Authentication.
+    qpa_anc_i = Si[0] XOR Si[1] XOR ... XOR Si[7]  (8 CNOT per share, 24 total).
+    """
+    for s_reg, anc_reg in zip(share_regs, qpa_ancilla_regs):
+        for b in range(bits):
+            qc.cx(s_reg[b], anc_reg[0])
+
+
+def add_eba(qc, share_regs, eba_anc_regs, eba_tag_regs):
+    """
+    EBA: Entanglement-Based Authentication (C7 circuit).
+    Per share Si:
+      H(anc_i)            -> superposition
+      CNOT(anc_i, tag_i)  -> Bell state |Phi+>
+      CNOT(Si[7], tag_i)  -> entangle MSB with Bell pair
+    Verification: MSB==0 => anc==tag (corr); MSB==1 => anc!=tag (anti-corr).
+    Adversarial measurement collapses Bell state => correlation drops to ~50%.
+    """
+    for s_reg, anc_reg, tag_reg in zip(share_regs, eba_anc_regs, eba_tag_regs):
+        qc.h(anc_reg[0])
+        qc.cx(anc_reg[0], tag_reg[0])
+        qc.cx(s_reg[7],   tag_reg[0])
+
+
+# ─────────────────────────────────────────────────────────────────────
+# CIRCUIT BUILDERS
+# ─────────────────────────────────────────────────────────────────────
+
+def build_encoding_circuit(secrets, covers, rows, cols, n_secrets=2):
+    """
+    Build the full NEQR + Code1 + QPA + EBA encoding circuit.
+
+    Parameters
+    ----------
+    secrets  : list of n_secrets uint8 arrays (rows×cols)
+    covers   : list of (n_secrets+1) uint8 arrays (rows×cols)
+    rows, cols : image dimensions (must be powers of 2)
+    n_secrets  : number of secret images (currently only n_secrets=2 is implemented)
+
+    Returns
+    -------
+    qc : QuantumCircuit
+    """
+    from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+
+    if n_secrets != 2:
+        raise NotImplementedError(
+            f"Phase 3 share generation currently supports n_secrets=2 only (got {n_secrets})."
+        )
+    if len(secrets) != n_secrets or len(covers) != n_secrets + 1:
+        raise ValueError(
+            f"Expected {n_secrets} secrets and {n_secrets + 1} covers "
+            f"(got {len(secrets)} secrets and {len(covers)} covers)."
+        )
+
+    npy, npx, npos = get_npos(rows, cols)
+    n_covers = n_secrets + 1   # C1, C2, C3
+
+    # ── Quantum registers ─────────────────────────────────────────────
+    pos     = QuantumRegister(npos, 'pos')
+    G_regs  = [QuantumRegister(BITS, f'G{i+1}') for i in range(n_secrets)]
+    C_regs  = [QuantumRegister(BITS, f'C{i+1}') for i in range(n_covers)]
+    S1      = QuantumRegister(BITS, 'S1')
+    S2      = QuantumRegister(BITS, 'S2')
+    S3      = QuantumRegister(BITS, 'S3')
+    QPA     = [QuantumRegister(1, f'qpa{i+1}')     for i in range(3)]
+    EBA_anc = [QuantumRegister(1, f'eba_anc{i+1}') for i in range(3)]
+    EBA_tag = [QuantumRegister(1, f'eba_tag{i+1}') for i in range(3)]
+
+    # ── Classical registers ───────────────────────────────────────────
+    c_pos     = ClassicalRegister(npos, 'cpos')
+    c_S1      = ClassicalRegister(BITS, 'cS1')
+    c_S2      = ClassicalRegister(BITS, 'cS2')
+    c_S3      = ClassicalRegister(BITS, 'cS3')
+    c_qpa     = [ClassicalRegister(1, f'cqpa{i+1}')     for i in range(3)]
+    c_eba_anc = [ClassicalRegister(1, f'c_eba_anc{i+1}') for i in range(3)]
+    c_eba_tag = [ClassicalRegister(1, f'c_eba_tag{i+1}') for i in range(3)]
+
+    # ── Assemble circuit ──────────────────────────────────────────────
+    qc = QuantumCircuit(pos)
+    for g in G_regs: qc.add_register(g)
+    for c in C_regs: qc.add_register(c)
+    qc.add_register(S1); qc.add_register(S2); qc.add_register(S3)
+    for q in QPA:       qc.add_register(q)
+    for q in EBA_anc:   qc.add_register(q)
+    for q in EBA_tag:   qc.add_register(q)
+    qc.add_register(c_pos)
+    qc.add_register(c_S1); qc.add_register(c_S2); qc.add_register(c_S3)
+    for c in c_qpa:     qc.add_register(c)
+    for c in c_eba_anc: qc.add_register(c)
+    for c in c_eba_tag: qc.add_register(c)
+
+    # ── Phase 1: H on position register ──────────────────────────────
+    qc.h(pos)
+    qc.barrier(label='H')
+
+    # ── Phase 2: NEQR encode secrets and covers ───────────────────────
+    for i in range(n_secrets):
+        encode_neqr(qc, secrets[i], list(G_regs[i]), list(pos), rows, cols, npy, npx)
+        qc.barrier(label=f'G{i+1}')
+    for i in range(n_covers):
+        encode_neqr(qc, covers[i], list(C_regs[i]), list(pos), rows, cols, npy, npx)
+        qc.barrier(label=f'C{i+1}')
+
+    # ── Phase 3: Code 1 share generation ─────────────────────────────
+    # S1[LSB4] = G1[LSB4] XOR G2[LSB4]
+    for b in range(4):
+        qc.cx(G_regs[0][b], S1[b])
+        qc.cx(G_regs[1][b], S1[b])
+    # S1[MSB4] = C1[MSB4]
+    for b in range(4, 8):
+        qc.cx(C_regs[0][b], S1[b])
+    qc.barrier(label='S1')
+
+    # S2[LSB4] = S1[MSB4] XOR G1[MSB4]
+    for b in range(4):
+        qc.cx(S1[b + 4], S2[b])
+        qc.cx(G_regs[0][b + 4], S2[b])
+    # S2[MSB4] = C2[MSB4]
+    for b in range(4, 8):
+        qc.cx(C_regs[1][b], S2[b])
+    qc.barrier(label='S2')
+
+    # S3[LSB4] = S1[MSB4] XOR S2[MSB4] XOR G2[MSB4]
+    for b in range(4):
+        qc.cx(S1[b + 4], S3[b])
+        qc.cx(S2[b + 4], S3[b])
+        qc.cx(G_regs[1][b + 4], S3[b])
+    # S3[MSB4] = C3[MSB4]
+    for b in range(4, 8):
+        qc.cx(C_regs[2][b], S3[b])
+    qc.barrier(label='S3')
+
+    # ── Phase 4: QPA ──────────────────────────────────────────────────
+    add_qpa(qc, [S1, S2, S3], QPA)
+    qc.barrier(label='QPA')
+
+    # ── Phase 5: EBA ──────────────────────────────────────────────────
+    add_eba(qc, [S1, S2, S3], EBA_anc, EBA_tag)
+    qc.barrier(label='EBA')
+
+    # ── Phase 6: Measure ──────────────────────────────────────────────
+    qc.measure(pos, c_pos)
+    qc.measure(S1, c_S1); qc.measure(S2, c_S2); qc.measure(S3, c_S3)
+    for i in range(3):
+        qc.measure(QPA[i][0],     c_qpa[i][0])
+        qc.measure(EBA_anc[i][0], c_eba_anc[i][0])
+        qc.measure(EBA_tag[i][0], c_eba_tag[i][0])
+
+    return qc
+
+
+def build_share_qpa_eba_circuit(shares_dict, rows, cols):
+    """
+    Build a decode-side verification circuit:
+    NEQR-encode the received shares + QPA parity chain + EBA Bell check.
+    Note: because classical share arrays are re-encoded with fresh Bell pairs,
+    this checks parity/MSB consistency of the received shares in simulation
+    (it does not transmit an in-flight entangled channel from encoding).
+    Tamper comparison against encoding-time maps is performed via
+    compare_parity_maps() and compare_eba_maps().
+
+    Bitstring register order (last registered = leftmost in split):
+      c_eba_tag3 c_eba_tag2 c_eba_tag1
+      c_eba_anc3 c_eba_anc2 c_eba_anc1
+      cqpa3 cqpa2 cqpa1
+      cS3 cS2 cS1 cpos
+    Total: 13 space-separated parts.
+    """
+    from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+
+    npy, npx, npos = get_npos(rows, cols)
+
+    pos = QuantumRegister(npos, 'pos')
+    S1  = QuantumRegister(BITS,  'S1')
+    S2  = QuantumRegister(BITS,  'S2')
+    S3  = QuantumRegister(BITS,  'S3')
+    QPA     = [QuantumRegister(1, f'qpa{i+1}')     for i in range(3)]
+    EBA_anc = [QuantumRegister(1, f'eba_anc{i+1}') for i in range(3)]
+    EBA_tag = [QuantumRegister(1, f'eba_tag{i+1}') for i in range(3)]
+
+    c_pos     = ClassicalRegister(npos, 'cpos')
+    c_S1      = ClassicalRegister(BITS, 'cS1')
+    c_S2      = ClassicalRegister(BITS, 'cS2')
+    c_S3      = ClassicalRegister(BITS, 'cS3')
+    c_qpa     = [ClassicalRegister(1, f'cqpa{i+1}')      for i in range(3)]
+    c_eba_anc = [ClassicalRegister(1, f'c_eba_anc{i+1}') for i in range(3)]
+    c_eba_tag = [ClassicalRegister(1, f'c_eba_tag{i+1}') for i in range(3)]
+
+    qc = QuantumCircuit(pos, S1, S2, S3)
+    for q in QPA:       qc.add_register(q)
+    for q in EBA_anc:   qc.add_register(q)
+    for q in EBA_tag:   qc.add_register(q)
+    qc.add_register(c_pos)
+    qc.add_register(c_S1); qc.add_register(c_S2); qc.add_register(c_S3)
+    for c in c_qpa:     qc.add_register(c)
+    for c in c_eba_anc: qc.add_register(c)
+    for c in c_eba_tag: qc.add_register(c)
+
+    qc.h(pos)
+    qc.barrier(label='H')
+    encode_neqr(qc, shares_dict['S1'], list(S1), list(pos), rows, cols, npy, npx)
+    qc.barrier(label='S1')
+    encode_neqr(qc, shares_dict['S2'], list(S2), list(pos), rows, cols, npy, npx)
+    qc.barrier(label='S2')
+    encode_neqr(qc, shares_dict['S3'], list(S3), list(pos), rows, cols, npy, npx)
+    qc.barrier(label='S3')
+    add_qpa(qc, [S1, S2, S3], QPA)
+    qc.barrier(label='QPA')
+    add_eba(qc, [S1, S2, S3], EBA_anc, EBA_tag)
+    qc.barrier(label='EBA')
+
+    qc.measure(pos, c_pos)
+    qc.measure(S1, c_S1); qc.measure(S2, c_S2); qc.measure(S3, c_S3)
+    for i in range(3):
+        qc.measure(QPA[i][0],     c_qpa[i][0])
+        qc.measure(EBA_anc[i][0], c_eba_anc[i][0])
+        qc.measure(EBA_tag[i][0], c_eba_tag[i][0])
+
+    return qc
+
+
+def build_decoding_circuit(shares, rows, cols):
+    """
+    Build the Code 1 reverse logic recovery circuit.
+    Recovers R1 (contains G1[MSB4]) and R2 (contains G2[MSB4]).
+    """
+    from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+
+    npy, npx, npos = get_npos(rows, cols)
+
+    pos   = QuantumRegister(npos, 'pos')
+    S1    = QuantumRegister(BITS, 'S1')
+    S2    = QuantumRegister(BITS, 'S2')
+    S3    = QuantumRegister(BITS, 'S3')
+    R1    = QuantumRegister(BITS, 'R1')
+    R2    = QuantumRegister(BITS, 'R2')
+    c_pos = ClassicalRegister(npos, 'cpos')
+    c_R1  = ClassicalRegister(BITS, 'cR1')
+    c_R2  = ClassicalRegister(BITS, 'cR2')
+
+    qc = QuantumCircuit(pos, S1, S2, S3, R1, R2, c_pos, c_R1, c_R2)
+
+    qc.h(pos)
+    qc.barrier(label='H')
+    encode_neqr(qc, shares['S1'], list(S1), list(pos), rows, cols, npy, npx)
+    qc.barrier(label='S1')
+    encode_neqr(qc, shares['S2'], list(S2), list(pos), rows, cols, npy, npx)
+    qc.barrier(label='S2')
+    encode_neqr(qc, shares['S3'], list(S3), list(pos), rows, cols, npy, npx)
+    qc.barrier(label='S3')
+
+    # Kapadiya-style reverse:
+    # R1[LSB4] = S1[LSB4]
+    # R1[MSB4] = S1[MSB4] XOR S2[LSB4] -> G1[MSB4]
+    for b in range(4):
+        qc.cx(S1[b], R1[b])
+    for b in range(4):
+        qc.cx(S1[b + 4], R1[b + 4])
+        qc.cx(S2[b],     R1[b + 4])
+    qc.barrier(label='R1')
+
+    # R2[LSB4] = S1[LSB4]
+    # R2[MSB4] = S1[MSB4] XOR S2[MSB4] XOR S3[LSB4] -> G2[MSB4]
+    for b in range(4):
+        qc.cx(S1[b], R2[b])
+    for b in range(4):
+        qc.cx(S1[b + 4], R2[b + 4])
+        qc.cx(S2[b + 4], R2[b + 4])
+        qc.cx(S3[b],     R2[b + 4])
+    qc.barrier(label='R2')
+
+    qc.measure(pos, c_pos)
+    qc.measure(R1, c_R1)
+    qc.measure(R2, c_R2)
+
+    return qc
+
+
+# ─────────────────────────────────────────────────────────────────────
+# RESULT PARSERS
+# ─────────────────────────────────────────────────────────────────────
+
+def parse_encoding_results(counts, rows, cols):
+    """
+    Parse counts from build_encoding_circuit.
+    Bitstring (13 space-separated parts, Qiskit register order reversed):
+      [0] c_eba_tag3  [1] c_eba_tag2  [2] c_eba_tag1
+      [3] c_eba_anc3  [4] c_eba_anc2  [5] c_eba_anc1
+      [6] cqpa3       [7] cqpa2       [8] cqpa1
+      [9] cS3        [10] cS2        [11] cS1   [12] cpos
+
+    Returns
+    -------
+    shares      : {'S1': arr, 'S2': arr, 'S3': arr}
+    parity_maps : {'S1': arr, 'S2': arr, 'S3': arr}  (-1 = not yet seen)
+    qpa_stats   : {'S1': {'correct': N, 'wrong': N}, ...}
+    eba_stats   : {'S1': {'correct': N, 'wrong': N}, ...}
+    """
+    npy, npx, npos = get_npos(rows, cols)
+    keys = ['S1', 'S2', 'S3']
+
+    shares      = {k: np.zeros((rows, cols), np.uint8) for k in keys}
+    parity_maps = {k: -np.ones((rows, cols), int)      for k in keys}
+    qpa_stats   = {k: {'correct': 0, 'wrong': 0}       for k in keys}
+    eba_stats   = {k: {'correct': 0, 'wrong': 0}       for k in keys}
+
+    votes        = {(y, x): {k: {} for k in keys} for y in range(rows) for x in range(cols)}
+    parity_votes = {(y, x): {k: {} for k in keys} for y in range(rows) for x in range(cols)}
+
+    for bitstring, count in counts.items():
+        parts = bitstring.split()
+        if len(parts) != 13:
+            continue
+
+        # EBA: tag and anc per share (S1=index 2/5, S2=1/4, S3=0/3)
+        eba_tag = [int(parts[2], 2), int(parts[1], 2), int(parts[0], 2)]  # S1,S2,S3
+        eba_anc = [int(parts[5], 2), int(parts[4], 2), int(parts[3], 2)]  # S1,S2,S3
+        qpa_meas= [int(parts[8], 2), int(parts[7], 2), int(parts[6], 2)]  # S1,S2,S3
+        s_vals  = [int(parts[11],2), int(parts[10],2), int(parts[9], 2)]  # S1,S2,S3
+        cpos    = int(parts[12], 2)
+
+        y, x = parse_position(cpos, npy, npx, rows, cols)
+        if y is None:
+            continue
+
+        for idx, sname in enumerate(keys):
+            val = s_vals[idx]
+            votes[(y, x)][sname][val] = votes[(y, x)][sname].get(val, 0) + count
+
+            # QPA: measured parity must equal classical parity of measured share
+            mp  = qpa_meas[idx]
+            exp = classical_parity(val)
+            if mp == exp:
+                qpa_stats[sname]['correct'] += count
+            else:
+                qpa_stats[sname]['wrong'] += count
+            parity_votes[(y, x)][sname][mp] = parity_votes[(y, x)][sname].get(mp, 0) + count
+
+            # EBA: MSB==0 → anc==tag; MSB==1 → anc!=tag
+            msb = (val >> 7) & 1
+            correct_eba = (eba_anc[idx] == eba_tag[idx]) if msb == 0 \
+                     else (eba_anc[idx] != eba_tag[idx])
+            if correct_eba:
+                eba_stats[sname]['correct'] += count
+            else:
+                eba_stats[sname]['wrong'] += count
+
+    # Majority vote reconstruction
+    for y in range(rows):
+        for x in range(cols):
+            for sname in keys:
+                d = votes[(y, x)][sname]
+                if d:
+                    shares[sname][y, x] = max(d, key=d.get)
+                d2 = parity_votes[(y, x)][sname]
+                if d2:
+                    parity_maps[sname][y, x] = max(d2, key=d2.get)
+
+    return shares, parity_maps, qpa_stats, eba_stats
+
+
+def parse_qpa_eba_counts(counts, rows, cols):
+    """
+    Parse counts from build_share_qpa_eba_circuit (decode-side verification).
+    Same bitstring layout as parse_encoding_results (13 parts).
+    Returns shares, parity_maps, qpa_stats, eba_stats.
+    """
+    # Identical layout — reuse encoding parser
+    return parse_encoding_results(counts, rows, cols)
+
+
+def parse_recovery(counts, rows, cols):
+    """
+    Parse counts from build_decoding_circuit.
+    Bitstring (3 parts): cR2 cR1 cpos
+    Returns {'R1': arr, 'R2': arr}
+    """
+    npy, npx, _ = get_npos(rows, cols)
+    rec   = {k: np.zeros((rows, cols), np.uint8) for k in ['R1', 'R2']}
+    votes = {(y, x): {k: {} for k in ['R1', 'R2']}
+             for y in range(rows) for x in range(cols)}
+
+    for bitstring, count in counts.items():
+        parts = bitstring.split()
+        if len(parts) < 3:
+            continue
+        cpos = int(parts[2], 2)
+        y, x = parse_position(cpos, npy, npx, rows, cols)
+        if y is None:
+            continue
+        for name, vstr in [('R1', parts[1]), ('R2', parts[0])]:
+            val = int(vstr, 2)
+            votes[(y, x)][name][val] = votes[(y, x)][name].get(val, 0) + count
+
+    for y in range(rows):
+        for x in range(cols):
+            for name in ('R1', 'R2'):
+                d = votes[(y, x)][name]
+                if d:
+                    rec[name][y, x] = max(d, key=d.get)
+    return rec
+
+
+# ─────────────────────────────────────────────────────────────────────
+# CLASSICAL DECODE
+# ─────────────────────────────────────────────────────────────────────
+
+def classical_decode(shares, rows, cols):
+    """
+    Apply Kapadiya-style decode logic to share arrays.
+    """
+    S1 = shares['S1'].astype(np.uint8)
+    S2 = shares['S2'].astype(np.uint8)
+    S3 = shares['S3'].astype(np.uint8)
+
+    S1_lsb = S1 & 0x0F
+    S1_msb = S1 & 0xF0
+    S2_lsb = S2 & 0x0F
+    S2_msb = S2 & 0xF0
+    S3_lsb = S3 & 0x0F
+
+    G1_msb = S1_msb ^ (S2_lsb << 4)
+    R1 = G1_msb | S1_lsb
+
+    G2_msb = S1_msb ^ S2_msb ^ (S3_lsb << 4)
+    R2 = G2_msb | S1_lsb
+
+    return R1, R2
+
+def extract_secret_nibble(R1, R2):
+    """
+    Kapadiya fix returns full 8-bit images.
+    """
+    return R1, R2
+
+
+# ─────────────────────────────────────────────────────────────────────
+# AUTHENTICATION MAP COMPARATORS
+# ─────────────────────────────────────────────────────────────────────
+
+def compare_parity_maps(enc_parity, dec_parity, rows, cols, label=''):
+    """
+    Compare encoding-time vs decode-time parity maps pixel by pixel.
+    Returns dict per share with match%, mismatch count, and tamper_map array.
+    QPA tamper detection: mismatch at (y,x) means that pixel was tampered.
+    """
+    results = {}
+    for sname in ['S1', 'S2', 'S3']:
+        ep = np.array(enc_parity[sname])
+        dp = dec_parity[sname]
+        valid = (ep >= 0) & (dp >= 0)
+        if valid.any():
+            match      = int(np.sum(ep[valid] == dp[valid]))
+            total      = int(valid.sum())
+            mismatch   = total - match
+            tamper_map = np.where(valid & (ep != dp), 1, 0).astype(np.uint8)
+            match_pct  = 100.0 * match / total
+            status     = 'AUTHENTIC' if mismatch == 0 else f'TAMPERED ({mismatch} pixels)'
+            print(f'  {sname} [{label}]: {match}/{total} match '
+                  f'({match_pct:.2f}%)  -> {status}')
+            results[sname] = {
+                'match':      match,
+                'mismatch':   mismatch,
+                'total':      total,
+                'match_pct':  match_pct,
+                'tamper_map': tamper_map,
+            }
+        else:
+            results[sname] = {'match': 0, 'mismatch': 0, 'total': 0,
+                              'match_pct': 0.0,
+                              'tamper_map': np.zeros((rows, cols), np.uint8)}
+    return results
+
+
+def compare_eba_maps(enc_eba_map, dec_shares, rows, cols, label=''):
+    """
+    Compare encoding-time MSB map (eba_map) vs MSB of received shares.
+    EBA tamper detection: if MSB changed, that pixel was (MSB-level) tampered.
+    Returns dict per share with detection stats and tamper_map.
+    """
+    results = {}
+    for sname in ['S1', 'S2', 'S3']:
+        enc_msb = enc_eba_map[sname]                        # 0/1 per pixel
+        dec_msb = ((dec_shares[sname] >> 7) & 1).astype(int)
+        tamper_map = (enc_msb != dec_msb).astype(np.uint8)
+        detected   = int(tamper_map.sum())
+        total      = rows * cols
+        det_pct    = 100.0 * detected / total
+        status     = 'CLEAN' if detected == 0 else f'MSB TAMPERED ({detected} pixels)'
+        print(f'  {sname} [{label}]: {detected}/{total} MSB changes '
+              f'({det_pct:.2f}%)  -> {status}')
+        results[sname] = {
+            'detected':    detected,
+            'total':       total,
+            'det_pct':     det_pct,
+            'tamper_map':  tamper_map,
+        }
+    return results
+
+
+def eba_accuracy(eba_stats):
+    """Return per-share EBA accuracy percentage from eba_stats dict."""
+    acc = {}
+    for sname, st in eba_stats.items():
+        total = st['correct'] + st['wrong']
+        acc[sname] = 100.0 * st['correct'] / total if total > 0 else 0.0
+    return acc
+
+
+# ─────────────────────────────────────────────────────────────────────
+# TAMPERING UTILITIES  (for robustness study)
+# ─────────────────────────────────────────────────────────────────────
+
+def apply_tampering(shares, pct, mode, target, rows, cols, seed=42):
+    """
+    Tamper copies of shares.
+
+    Parameters
+    ----------
+    shares  : {'S1': arr, 'S2': arr, 'S3': arr}
+    pct     : float  percentage of pixels to tamper (0–100)
+    mode    : 'msb' | 'lsb' | 'random' | 'full'
+    target  : 'S1_only' | 'S3_only' | 'all'
+    seed    : random seed for reproducibility
+
+    Returns
+    -------
+    tampered : dict  (modified copies)
+    masks    : dict  boolean arrays  (which pixels were tampered per share)
+    """
+    np.random.seed(seed)
+    tampered = {k: v.copy() for k, v in shares.items()}
+    masks    = {k: np.zeros((rows, cols), bool) for k in shares}
+
+    targets_list = {
+        'S1_only': ['S1'],
+        'S3_only': ['S3'],
+        'all':     ['S1', 'S2', 'S3'],
+    }[target]
+
+    for sname in targets_list:
+        img  = tampered[sname].copy()
+        mask = np.random.random((rows, cols)) < (pct / 100.0)
+        masks[sname] = mask
+        if mode == 'msb':
+            img[mask] ^= 0x80
+        elif mode == 'lsb':
+            img[mask] ^= 0x01
+        elif mode == 'random':
+            positions    = np.argwhere(mask)
+            bits_to_flip = np.random.randint(0, 8, len(positions))
+            for (y, x), b in zip(positions, bits_to_flip):
+                img[y, x] ^= (1 << b)
+        elif mode == 'full':
+            img[mask] ^= 0xFF
+        tampered[sname] = img
+
+    return tampered, masks
+`
+
+## File: robust_convert.py
+
+`python
+import os
+import re
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+OUT_DIR = os.path.join(SCRIPT_DIR, 'outputs')
+
+def convert():
+    draft_path = os.path.join(PROJECT_ROOT, 'final_paper_draft.txt')
+    if not os.path.exists(draft_path):
+        raise FileNotFoundError(f"Missing input draft: {draft_path}")
+    with open(draft_path, 'r', encoding='utf-8') as f:
+        text = f.read()
+
+    # Pre-process math expressions
+    # Convert |x> to $|x\rangle$
+    text = re.sub(r'\|(.*?)\>', r'$|\\mathrm{\1}\\rangle$', text)
+    # Convert |x\ket to $|x\rangle$
+    text = re.sub(r'\|(.*?)\\ket', r'$|\\mathrm{\1}\\rangle$', text)
+    # 2^n
+    text = re.sub(r'2\^n', r'$2^n$', text)
+    # 2^m
+    text = re.sub(r'2\^m', r'$2^m$', text)
+    # 2x2
+    text = re.sub(r'2x2', r'$2\\times2$', text)
+    # 32x32
+    text = re.sub(r'32 x 32', r'$32 \\times 32$', text)
+    # 256x256
+    text = re.sub(r'256 x 256', r'$256 \\times 256$', text)
+    # S_i, G_i, C_i
+    text = re.sub(r'\b([SGC])_(\d+|i|n|n\+1)\b', r'$\1_{\2}$', text)
+
+    lines = text.split('\n')
+    out = []
+    in_table = False
+    table_lines = []
+
+    def process_table(tlines):
+        if not tlines: return ""
+        caption = "Table"
+        rows = []
+        for l in tlines:
+            if l.startswith('Table'):
+                caption = l.strip()
+                continue
+            if l.startswith('|') and '---' in l: continue
+            if l.startswith('|'):
+                cells = [re.sub(r'(?<!\\)%', r'\%', c.strip()) for c in l.split('|') if c.strip() or c]
+                if l.strip().endswith('|'): cells = cells[1:-1]
+                rows.append(cells)
+        if not rows: return ""
+        num_cols = len(rows[0])
+        col_str = "c" * num_cols
+        res = ["\\begin{table*}[t]", "\\centering", f"\\caption{{{caption}}}", f"\\begin{{tabular}}{{{col_str}}}", "\\toprule"]
+        res.append(" & ".join(rows[0]) + " \\\\")
+        res.append("\\midrule")
+        for r in rows[1:]: res.append(" & ".join(r) + " \\\\")
+        res.extend(["\\bottomrule", "\\end{tabular}", "\\end{table*}"])
+        return "\n".join(res)
+
+    for line in lines:
+        stripped = line.strip()
+        
+        if stripped.startswith('Table') and ':' in stripped:
+            if in_table:
+                out.append(process_table(table_lines))
+                table_lines = []
+            in_table = True
+            table_lines.append(stripped)
+            continue
+            
+        if in_table:
+            if stripped.startswith('|'):
+                table_lines.append(stripped)
+                continue
+            else:
+                if stripped == '': continue
+                out.append(process_table(table_lines))
+                table_lines = []
+                in_table = False
+
+        if stripped == '':
+            out.append('')
+            continue
+            
+        if stripped == 'Introduction:':
+            out.append('\\section{Introduction}')
+            continue
+        if stripped == 'Proposed Scheme:':
+            out.append('\\section{Proposed Scheme}')
+            continue
+            
+        # Specific subheaders
+        if stripped in ['NEQR', 'Share Generation:']:
+            out.append(f'\\subsection{{{stripped.replace(":", "")}}}')
+            continue
+            
+        m3 = re.match(r'^(\d+\.\d+\.\d+)\s+(.*)$', stripped)
+        if m3:
+            out.append(f'\\subsubsection{{{m3.group(2)}}}')
+            continue
+        m2 = re.match(r'^(\d+\.\d+)\s+(.*)$', stripped)
+        if m2:
+            out.append(f'\\subsection{{{m2.group(2)}}}')
+            continue
+        m1 = re.match(r'^(\d+)\.\s+(.*)$', stripped)
+        if m1:
+            out.append(f'\\section{{{m1.group(2)}}}')
+            continue
+
+        if stripped.startswith('\\') and not stripped.startswith('\\left') and not stripped.startswith('\\mathrm') and not '$' in stripped:
+            out.append(line)
+            continue
+            
+        if '=' in stripped and ('S_1\\left' in stripped or '\\left|' in stripped or 'qpa_i' in stripped or 'meas\\right' in stripped):
+            # Put in equation
+            out.append('\\begin{equation}')
+            out.append(line)
+            out.append('\\end{equation}')
+            continue
+            
+        # Escape remaining unescaped %, &
+        line = re.sub(r'(?<!\\)%', r'\%', line)
+        line = re.sub(r'(?<!\\)&', r'\&', line)
+        
+        # Avoid double-escaping % inside already escaped
+        line = line.replace('\\\\%', '\\%')
+
+        out.append(line)
+        
+    if in_table: out.append(process_table(table_lines))
+
+    header = r'''\documentclass[journal]{IEEEtran}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+
+\begin{document}
+
+\title{Quantum Multi-Secret Visual Sharing Scheme with Dual-Layer Authentication}
+\author{Author A, Author B}
+\maketitle
+
+\begin{abstract}
+Images contain highly sensitive data that require absolute security during transmission. Quantum secret sharing provides unconditional security based on the laws of quantum mechanics, yet existing quantum visual secret sharing (QVSS) schemes predominantly lack meaningful shares, multi-secret capabilities, and robust share authentication. This paper proposes a quantum multi-secret visual sharing scheme utilizing NEQR encoding to achieve both meaningful shares and arbitrary secret scaling. We partition the pixel intensity into a lower nibble carrying XOR-mixed secret information, and an upper nibble carrying cover image data, ensuring shares visually resemble natural photographs (average PSNR $\sim$31.48 dB). To guarantee share integrity against channel noise and adversarial intercept-resend attacks, we introduce a dual-layer authentication mechanism: Quantum Parity Authentication (QPA) and Entanglement-Based Authentication (EBA). Extensive simulation across 72 attack configurations confirms that our synergistic QPA-EBA approach detects all tested tampering modes (MSB, LSB, random bit, full byte) with 100\% accuracy. The scheme successfully reconstructs secret images with a classical-equivalent quality exceeding 30 dB PSNR.
+\end{abstract}
+
+'''
+    footer = r'''
+
+\section{Conclusion}
+This paper presents a novel quantum multi-secret visual sharing scheme utilizing NEQR encoding to distribute multiple grayscale images securely into visually meaningful shares. By employing a quantum nibble-split logic mapped exclusively via CNOT gates, the scheme achieves high visual quality in shares ($\sim$31.5 dB) by preserving the most significant image data, whilst encoding the secret into the lower-priority image domain. The crucial and primary contribution of this work lies in the introduction of a dual-layer authentication system---integrating Quantum Parity Authentication (QPA) and Entanglement-Based Authentication (EBA). Extensive simulation under a 72-experiment robustness sweep has demonstrated the absolute necessity and 100\% determinism of these authentication layers against a full spectrum of local bit-flips and intercept-resend attacks. The mathematical structure elegantly ensures that any attack vectors evading the QPA are deterministically caught by EBA and vice-versa. Future work may explore transitioning this framework to a ($t$, $n$) threshold scheme, retaining its steganographic and integrity features, and further optimizing the quantum circuitry for noisy intermediate-scale quantum (NISQ) devices.
+
+\end{document}
+'''
+    os.makedirs(OUT_DIR, exist_ok=True)
+    out_path = os.path.join(OUT_DIR, 'final_paper_fixed.tex')
+    with open(out_path, 'w', encoding='utf-8') as f:
+        f.write(header + '\n'.join(out) + footer)
+
+convert()
+`
+
+## File: smoke_test_8x8.py
+
+`python
+#!/usr/bin/env python3
+"""
+8x8 End-to-End Quantum Smoke Test
+=================================
+Tests the full QVSS pipeline inside qvss_sanity_check on real images resized to 8x8:
+  1. NEQR + Kapadiya nibble-XOR + QPA + EBA encoding circuit (MQT DDSIM)
+  2. Pixel-by-pixel verification of ALL 64 pixels against classical ground truth
+  3. Decode-side QPA + EBA verification circuit (clean shares)
+  4. Quantum secret recovery circuit (R1, R2) vs classical_decode
+  5. Meaningfulness (Share vs Cover), 8-bit Kapadiya recovery, and 4-bit MSB metrics
+  6. Quick tamper check (msb / lsb / random / full at 30% on S1_only)
+
+Outputs saved to: qvss_sanity_check/outputs/smoke_test_8x8/
+"""
+
+import json
+import os
+import sys
+import time
+import cv2
+import numpy as np
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+OUT_DIR = os.path.join(SCRIPT_DIR, "outputs", "smoke_test_8x8")
+os.makedirs(OUT_DIR, exist_ok=True)
+sys.path.insert(0, SCRIPT_DIR)
+
+from mqt.ddsim import DDSIMProvider
+from qvss_utils import (
+    apply_tampering,
+    build_decoding_circuit,
+    build_encoding_circuit,
+    build_share_qpa_eba_circuit,
+    calc_metrics,
+    classical_decode,
+    classical_parity,
+    compare_eba_maps,
+    compare_parity_maps,
+    correlation_coefficient,
+    get_npos,
+    image_entropy,
+    parse_encoding_results,
+    parse_qpa_eba_counts,
+    parse_recovery,
+)
+
+ROWS, COLS = 8, 8
+SHOTS = 8192
+
+
+def load_img(name, rows, cols):
+    path = os.path.join(PROJECT_ROOT, f"{name}.tif")
+    img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        raise FileNotFoundError(f"Could not load image: {path}")
+    return cv2.resize(img, (cols, rows), interpolation=cv2.INTER_AREA)
+
+
+def expected_shares(G1, G2, C1, C2, C3):
+    S1 = ((G1 & 0x0F) ^ (G2 & 0x0F)) | (C1 & 0xF0)
+    S2 = (((S1 >> 4) ^ (G1 >> 4)) & 0x0F) | (C2 & 0xF0)
+    S3 = (((S1 >> 4) ^ (S2 >> 4) ^ (G2 >> 4)) & 0x0F) | (C3 & 0xF0)
+    return {"S1": S1.astype(np.uint8), "S2": S2.astype(np.uint8), "S3": S3.astype(np.uint8)}
+
+
+def auth_summary(stats):
+    out = {}
+    for s in ("S1", "S2", "S3"):
+        c, w = stats[s]["correct"], stats[s]["wrong"]
+        tot = c + w
+        out[s] = {"correct": c, "wrong": w, "total": tot, "acc_pct": 100.0 * c / tot if tot else 0.0}
+    return out
+
+
+def main():
+    t_all = time.time()
+    print("=" * 70)
+    print(f"QVSS 8x8 QUANTUM SMOKE TEST  (shots={SHOTS})")
+    print("=" * 70)
+
+    G1 = load_img("secret_1", ROWS, COLS)
+    G2 = load_img("secret_2", ROWS, COLS)
+    C1 = load_img("cover_1", ROWS, COLS)
+    C2 = load_img("cover_2", ROWS, COLS)
+    C3 = load_img("cover_3", ROWS, COLS)
+    secrets = [G1, G2]
+    covers = [C1, C2, C3]
+
+    npy, npx, npos = get_npos(ROWS, COLS)
+    backend = DDSIMProvider().get_backend("qasm_simulator")
+    print(f"Position qubits: npy={npy}, npx={npx}, npos={npos}")
+
+    # 1. Encoding circuit
+    t0 = time.time()
+    qc_enc = build_encoding_circuit(secrets, covers, ROWS, COLS, n_secrets=2)
+    t_enc_build = time.time() - t0
+    t1 = time.time()
+    counts_enc = backend.run(qc_enc, shots=SHOTS).result().get_counts()
+    t_enc_sim = time.time() - t1
+    shares, enc_parity, enc_qpa, enc_eba = parse_encoding_results(counts_enc, ROWS, COLS)
+    print(
+        f"\n[1] Encoding: qubits={qc_enc.num_qubits}, depth={qc_enc.depth()}, "
+        f"gates={len(qc_enc.data)}, build={t_enc_build:.2f}s, sim={t_enc_sim:.2f}s, "
+        f"unique_outcomes={len(counts_enc)}"
+    )
+
+    # Verify all 64 pixels
+    exp_shares = expected_shares(G1, G2, C1, C2, C3)
+    share_mismatches = {}
+    for k in ("S1", "S2", "S3"):
+        mm = int(np.sum(shares[k] != exp_shares[k]))
+        seen = int(np.sum(enc_parity[k] >= 0))
+        share_mismatches[k] = {"mismatch": mm, "pixels_seen": seen}
+        print(f"  {k}: {ROWS*COLS - mm}/{ROWS*COLS} exact match (seen={seen}/{ROWS*COLS})")
+
+    enc_qpa_sum = auth_summary(enc_qpa)
+    enc_eba_sum = auth_summary(enc_eba)
+    print(f"  QPA enc: { {k: round(v['acc_pct'], 2) for k, v in enc_qpa_sum.items()} }")
+    print(f"  EBA enc: { {k: round(v['acc_pct'], 2) for k, v in enc_eba_sum.items()} }")
+
+    enc_eba_maps = {k: ((shares[k] >> 7) & 1).astype(int) for k in ("S1", "S2", "S3")}
+
+    # 2. Decode-side QPA + EBA verification (clean)
+    t0 = time.time()
+    qc_ver = build_share_qpa_eba_circuit(shares, ROWS, COLS)
+    t_ver_build = time.time() - t0
+    t1 = time.time()
+    counts_ver = backend.run(qc_ver, shots=SHOTS).result().get_counts()
+    t_ver_sim = time.time() - t1
+    dec_shares, dec_parity, ver_qpa, ver_eba = parse_qpa_eba_counts(counts_ver, ROWS, COLS)
+    print(
+        f"\n[2] Decode Verify: qubits={qc_ver.num_qubits}, depth={qc_ver.depth()}, "
+        f"gates={len(qc_ver.data)}, build={t_ver_build:.2f}s, sim={t_ver_sim:.2f}s"
+    )
+    qpa_cmp = compare_parity_maps(enc_parity, dec_parity, ROWS, COLS, label="8x8_clean")
+    eba_cmp = compare_eba_maps(enc_eba_maps, dec_shares, ROWS, COLS, label="8x8_clean")
+    ver_qpa_sum = auth_summary(ver_qpa)
+    ver_eba_sum = auth_summary(ver_eba)
+
+    # 3. Quantum decoding circuit (recovery)
+    t0 = time.time()
+    qc_dec = build_decoding_circuit(shares, ROWS, COLS)
+    t_dec_build = time.time() - t0
+    t1 = time.time()
+    counts_dec = backend.run(qc_dec, shots=SHOTS).result().get_counts()
+    t_dec_sim = time.time() - t1
+    rec = parse_recovery(counts_dec, ROWS, COLS)
+    R1_q, R2_q = rec["R1"], rec["R2"]
+    R1_c, R2_c = classical_decode(shares, ROWS, COLS)
+    r1_q_vs_c_mm = int(np.sum(R1_q != R1_c))
+    r2_q_vs_c_mm = int(np.sum(R2_q != R2_c))
+    print(
+        f"\n[3] Recovery: qubits={qc_dec.num_qubits}, depth={qc_dec.depth()}, "
+        f"gates={len(qc_dec.data)}, build={t_dec_build:.2f}s, sim={t_dec_sim:.2f}s"
+    )
+    print(f"  Quantum vs classical decode mismatch: R1={r1_q_vs_c_mm}, R2={r2_q_vs_c_mm}")
+
+    # 4. Metrics: Meaningfulness, 8-bit recovery, 4-bit MSB recovery
+    meaningfulness = {
+        "S1_vs_C1": calc_metrics(C1, shares["S1"]),
+        "S2_vs_C2": calc_metrics(C2, shares["S2"]),
+        "S3_vs_C3": calc_metrics(C3, shares["S3"]),
+    }
+    recovery_8bit = {
+        "G1": calc_metrics(G1, R1_q),
+        "G2": calc_metrics(G2, R2_q),
+    }
+    recovery_4bit_msb = {
+        "G1": calc_metrics(((G1 >> 4) << 4).astype(np.uint8), ((R1_q >> 4) << 4).astype(np.uint8)),
+        "G2": calc_metrics(((G2 >> 4) << 4).astype(np.uint8), ((R2_q >> 4) << 4).astype(np.uint8)),
+    }
+    msb_match = {
+        "G1": int(np.sum((G1 >> 4) == (R1_q >> 4))),
+        "G2": int(np.sum((G2 >> 4) == (R2_q >> 4))),
+    }
+
+    print("\n[4] Quality Metrics")
+    for k, m in meaningfulness.items():
+        print(f"  Meaningfulness {k}: PSNR={m['PSNR']:.2f} dB  SSIM={m['SSIM']:.4f}  MSE={m['MSE']:.2f}")
+    for k in ("G1", "G2"):
+        m8 = recovery_8bit[k]
+        m4 = recovery_4bit_msb[k]
+        p4 = "+inf" if m4["PSNR"] == float("inf") else f"{m4['PSNR']:.2f}"
+        print(
+            f"  Recovery {k} (8-bit): PSNR={m8['PSNR']:.2f} dB  SSIM={m8['SSIM']:.4f}  "
+            f"MSE={m8['MSE']:.2f}  MSB_match={msb_match[k]}/{ROWS*COLS}  (4-bit MSB PSNR={p4})"
+        )
+
+    # 5. Entropy & correlation
+    entropies = {
+        name: image_entropy(arr)
+        for name, arr in [("G1", G1), ("G2", G2), ("C1", C1), ("C2", C2), ("C3", C3),
+                          ("S1", shares["S1"]), ("S2", shares["S2"]), ("S3", shares["S3"])]
+    }
+    corrs = {
+        name: {d: correlation_coefficient(arr, d) for d in ("horizontal", "vertical", "diagonal")}
+        for name, arr in [("G1", G1), ("G2", G2), ("S1", shares["S1"]), ("S2", shares["S2"]), ("S3", shares["S3"])]
+    }
+
+    # 6. Tamper check (classical on the quantum-generated 8x8 shares)
+    print("\n[5] Classical Tamper Check (30%, S1_only)")
+    tamper_summary = {}
+    for mode in ("msb", "lsb", "random", "full"):
+        t_shares, t_masks = apply_tampering(shares, 30, mode, "S1_only", ROWS, COLS, seed=42)
+        actual = int(t_masks["S1"].sum())
+        dec_p = np.vectorize(classical_parity)(t_shares["S1"]).astype(int)
+        qpa_det = int(np.sum((enc_parity["S1"] >= 0) & (enc_parity["S1"] != dec_p)))
+        eba_det = int(np.sum(enc_eba_maps["S1"] != ((t_shares["S1"] >> 7) & 1).astype(int)))
+        r1t, r2t = classical_decode(t_shares, ROWS, COLS)
+        m1t = calc_metrics(G1, r1t)
+        m2t = calc_metrics(G2, r2t)
+        qpa_rec = 100.0 * qpa_det / actual if actual else 0.0
+        eba_rec = 100.0 * eba_det / actual if actual else 0.0
+        tamper_summary[mode] = {
+            "actual_tampered": actual,
+            "qpa_detected": qpa_det,
+            "qpa_recall_pct": qpa_rec,
+            "eba_detected": eba_det,
+            "eba_recall_pct": eba_rec,
+            "G1_PSNR_8bit": m1t["PSNR"],
+            "G2_PSNR_8bit": m2t["PSNR"],
+        }
+        print(
+            f"  {mode:<6}: actual={actual:2d}  QPA={qpa_det:2d}/{actual:2d} ({qpa_rec:5.1f}%)  "
+            f"EBA={eba_det:2d}/{actual:2d} ({eba_rec:5.1f}%)  "
+            f"G1_PSNR={m1t['PSNR']:.2f} dB  G2_PSNR={m2t['PSNR']:.2f} dB"
+        )
+
+    # Save arrays & JSON summary
+    for k in ("S1", "S2", "S3"):
+        np.save(os.path.join(OUT_DIR, f"{k}.npy"), shares[k])
+    np.save(os.path.join(OUT_DIR, "R1.npy"), R1_q)
+    np.save(os.path.join(OUT_DIR, "R2.npy"), R2_q)
+
+    def sanitize(obj):
+        if isinstance(obj, float) and np.isinf(obj):
+            return "inf"
+        if isinstance(obj, dict):
+            return {k: sanitize(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [sanitize(v) for v in obj]
+        return obj
+
+    total_time = time.time() - t_all
+    report = {
+        "image_size": f"{ROWS}x{COLS}",
+        "shots": SHOTS,
+        "total_time_s": total_time,
+        "encoding": {
+            "qubits": qc_enc.num_qubits,
+            "depth": qc_enc.depth(),
+            "gates": len(qc_enc.data),
+            "build_s": t_enc_build,
+            "sim_s": t_enc_sim,
+            "unique_outcomes": len(counts_enc),
+            "share_verification": share_mismatches,
+            "qpa": enc_qpa_sum,
+            "eba": enc_eba_sum,
+        },
+        "decode_verify": {
+            "qubits": qc_ver.num_qubits,
+            "depth": qc_ver.depth(),
+            "gates": len(qc_ver.data),
+            "build_s": t_ver_build,
+            "sim_s": t_ver_sim,
+            "qpa": ver_qpa_sum,
+            "eba": ver_eba_sum,
+            "clean_parity_mismatches": {k: qpa_cmp[k]["mismatch"] for k in ("S1", "S2", "S3")},
+            "clean_eba_changes": {k: eba_cmp[k]["detected"] for k in ("S1", "S2", "S3")},
+        },
+        "recovery": {
+            "qubits": qc_dec.num_qubits,
+            "depth": qc_dec.depth(),
+            "gates": len(qc_dec.data),
+            "build_s": t_dec_build,
+            "sim_s": t_dec_sim,
+            "quantum_vs_classical_mismatch": {"R1": r1_q_vs_c_mm, "R2": r2_q_vs_c_mm},
+            "msb_exact_match": msb_match,
+        },
+        "meaningfulness": meaningfulness,
+        "recovery_8bit": recovery_8bit,
+        "recovery_4bit_msb": recovery_4bit_msb,
+        "entropies": entropies,
+        "correlations": corrs,
+        "tamper_30pct_S1_only": tamper_summary,
+    }
+    report_path = os.path.join(OUT_DIR, "smoke_test_8x8_report.json")
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(sanitize(report), f, indent=2)
+
+    print(f"\nTotal elapsed: {total_time:.2f}s")
+    print(f"Report saved -> {report_path}")
+
+
+if __name__ == "__main__":
+    main()
+`
+
+## File: verify_fix.py
+
+`python
+import sys, os
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, SCRIPT_DIR)
+from qvss_utils import classical_decode, extract_secret_nibble, calc_metrics
+import numpy as np, cv2
+
+SHARE_DIR = os.path.join(PROJECT_ROOT, 'neqr_shares_eba', 'set_A')
+G1 = cv2.imread(os.path.join(SHARE_DIR, 'G1_original.png'), cv2.IMREAD_GRAYSCALE)
+G2 = cv2.imread(os.path.join(SHARE_DIR, 'G2_original.png'), cv2.IMREAD_GRAYSCALE)
+S1 = np.load(os.path.join(SHARE_DIR, 'S1.npy'))
+S2 = np.load(os.path.join(SHARE_DIR, 'S2.npy'))
+S3 = np.load(os.path.join(SHARE_DIR, 'S3.npy'))
+
+shares = {'S1': S1, 'S2': S2, 'S3': S3}
+R1, R2 = classical_decode(shares, 32, 32)
+G1_rec, G2_rec = extract_secret_nibble(R1, R2)
+
+m1 = calc_metrics(G1, G1_rec)
+m2 = calc_metrics(G2, G2_rec)
+
+print('FIXED qvss_utils.py VERIFICATION:')
+print(f'  G1: PSNR={m1["PSNR"]:.4f} dB  SSIM={m1["SSIM"]:.6f}  MSE={m1["MSE"]:.4f}')
+print(f'  G2: PSNR={m2["PSNR"]:.4f} dB  SSIM={m2["SSIM"]:.6f}  MSE={m2["MSE"]:.4f}')
+print(f'  G1 MSB mismatch: {int(np.sum((G1>>4) != (G1_rec>>4)))}')
+print(f'  G2 MSB mismatch: {int(np.sum((G2>>4) != (G2_rec>>4)))}')
+`
