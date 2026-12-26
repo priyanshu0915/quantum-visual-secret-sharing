@@ -1,0 +1,30 @@
+{
+  "git_commit": "4637830",
+  "python_version": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "versions": {
+    "qiskit": "2.6.3",
+    "mqt.ddsim": "2.7.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "matplotlib": "3.11.2",
+    "Pillow": "13.0.0",
+    "skimage": null
+  },
+  "set_A_source_paths": {
+    "G1": "datasets/set_A/secret_1.png",
+    "G2": "datasets/set_A/secret_2.png",
+    "C1": "datasets/set_A/cover_1.png",
+    "C2": "datasets/set_A/cover_2.png",
+    "C3": "datasets/set_A/cover_3.png"
+  },
+  "set_A_source_paths_abs": {
+    "G1": "D:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\secret_1.png",
+    "G2": "D:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\secret_2.png",
+    "C1": "D:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\cover_1.png",
+    "C2": "D:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\cover_2.png",
+    "C3": "D:\\MSU\\paper_2_documentation\\qvss_sanity_check\\datasets\\set_A\\cover_3.png"
+  },
+  "set_A_loader": "cv2.imread(path, cv2.IMREAD_GRAYSCALE) + cv2.resize(img, (cols, rows), interpolation=cv2.INTER_AREA)",
+  "random_pad_seed": 2026
+}

@@ -1,0 +1,47 @@
+{
+  "image_set": "set_A",
+  "resolution": "256x256",
+  "pad_seed": 2026,
+  "fill_mode": "mmse (0x08)",
+  "metric_helper": "qvss_utils.calc_metrics",
+  "G1_msb4_exact_pixels": 65536,
+  "G2_msb4_exact_pixels": 65536,
+  "total_pixels": 65536,
+  "metrics": {
+    "S1_vs_C1": {
+      "MSE": 42.247406,
+      "PSNR_dB": 31.8728,
+      "SSIM": 0.922984,
+      "SSIM_global": 0.992561,
+      "px_mismatch": 61374
+    },
+    "S2_vs_C2": {
+      "MSE": 42.809952,
+      "PSNR_dB": 31.8154,
+      "SSIM": 0.823858,
+      "SSIM_global": 0.987761,
+      "px_mismatch": 61498
+    },
+    "S3_vs_C3": {
+      "MSE": 44.16713,
+      "PSNR_dB": 31.6798,
+      "SSIM": 0.768779,
+      "SSIM_global": 0.994289,
+      "px_mismatch": 61435
+    },
+    "G1_rec_vs_G1": {
+      "MSE": 22.34259,
+      "PSNR_dB": 34.6395,
+      "SSIM": 0.931786,
+      "SSIM_global": 0.996662,
+      "px_mismatch": 62846
+    },
+    "G2_rec_vs_G2": {
+      "MSE": 21.390381,
+      "PSNR_dB": 34.8286,
+      "SSIM": 0.911117,
+      "SSIM_global": 0.994995,
+      "px_mismatch": 61366
+    }
+  }
+}
