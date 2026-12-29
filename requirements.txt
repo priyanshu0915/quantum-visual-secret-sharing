@@ -1,0 +1,13 @@
+# Verified exact versions from project virtual environment (Python 3.12.10)
+qiskit==2.6.3
+mqt.ddsim==2.7.0
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+Pillow==13.0.0
+opencv-python==5.1.0.95
+pandas==3.1.2
+
+# Optional (script falls back to OS memory APIs if absent)
+# psutil
+# scikit-image
